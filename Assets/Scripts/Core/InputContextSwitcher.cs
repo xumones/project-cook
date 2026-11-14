@@ -22,21 +22,16 @@ namespace ProjectCook.Core
         [Tooltip("ชุดปุ่มที่เปิดตลอดไม่ว่าโหมดไหน")]
         [SerializeField] private string[] alwaysOn = { "Dev" };
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance อาจคืน null ก่อน OnDestroy
-        private GameModeManager gameMode;
+        private void OnEnable() => GameModeManager.ModeChanged += Apply;
+
+        private void OnDisable() => GameModeManager.ModeChanged -= Apply;
 
         private void Start()
         {
             WarnUnknownMaps();
 
-            gameMode = GameModeManager.Instance;
-            gameMode.ModeChanged += Apply;
-            Apply(gameMode.CurrentMode);
-        }
-
-        private void OnDestroy()
-        {
-            if (gameMode != null) gameMode.ModeChanged -= Apply;
+            GameModeManager gameMode = GameModeManager.Instance;
+            Apply(gameMode != null ? gameMode.CurrentMode : GameMode.Exploring);
         }
 
         private void Apply(GameMode mode)

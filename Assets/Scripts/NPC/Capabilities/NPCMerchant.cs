@@ -22,7 +22,7 @@ namespace ProjectCook.NPC.Capabilities
 
         public override void BuildOptions(List<DialogueOption> options)
         {
-            options.Add(new DialogueOption { Label = browseLabel, EndsDialogue = true, OnSelected = shop.Open });
+            options.Add(new DialogueOption { Label = browseLabel, Kind = DialogueOptionKind.Shop, EndsDialogue = true, OnSelected = shop.Open });
         }
     }
 }

@@ -6,10 +6,13 @@ namespace ProjectCook.AI
     // แต่ละชั้นเป็นของตัวเอง: ตัดสินใจ (GoalSelector) วางแผน (GoalPlanner) ลงมือ (PlanExecutor)
     // ร่างกาย (AgentVitals, AgentMover, ความจำ, เซนเซอร์) สมองนี้แค่ร้อยชั้นเข้าด้วยกัน
     // ไม่รู้จัก NPC เควส หรือบทสนทนา ส่วนนั้นสั่งผ่าน Hold, Release และ FulfillWants
+    // เวลาทั้งหมดใช้นาฬิกา AI (AITime) หน้า debug จึงเร่งหรือหยุดได้โดยไม่กระทบเกม
     [RequireComponent(typeof(AgentMover))]
     [RequireComponent(typeof(AgentVitals))]
     public class AgentBrain : MonoBehaviour
     {
+        private const int HistorySize = 10;
+
         [SerializeField] private AIProfileSO profile;
 
         [Tooltip("จุดประจำ ว่างแล้วกลับมาที่นี่ และถูกวางที่นี่ตอนฉากกลับมาหลังถูกซ่อน")]
@@ -20,10 +23,12 @@ namespace ProjectCook.AI
 
         private readonly AgentMemory memory = new AgentMemory();
         private readonly PlanExecutor executor = new PlanExecutor();
+        private readonly AgentHistory history = new AgentHistory(HistorySize);
 
         private AgentMover mover;
         private AgentVitals vitals;
         private AgentContext context;
+        private ImperfectionSettings imperfectionSettings;
         private ImperfectionRoller imperfection;
         private SmartObjectSensor objectSensor;
         private GoalSelector selector;
@@ -36,13 +41,45 @@ namespace ProjectCook.AI
         private bool paused;
         private bool hidden;
         private bool returnHome;
+        private bool committed;
         private float nextThink;
         private float lapseUntil;
+        private string forgotten;
 
-        /// <summary>บอกสั้น ๆ ว่ากำลังทำอะไรเพราะอะไร สำหรับ Inspector และหน้า debug</summary>
-        public string Summary { get; private set; } = string.Empty;
+        /// <summary>บอกสั้น ๆ ว่ากำลังทำอะไรเพราะอะไร สำหรับหน้า debug</summary>
+        // สร้างข้อความเฉพาะตอนมีคนถาม ไม่สร้างทุกเฟรม
+        public string Summary
+        {
+            get
+            {
+                if (context == null) return string.Empty;
+
+                float now = AITime.Now;
+                if (now < holdUntil) return holdReason;
+                if (now < lapseUntil) return $"Forgot what it was doing (was {forgotten})";
+
+                string doing = executor.Describe();
+                if (doing != null) return $"{doing} because {Reason(currentGoal)}";
+                return currentGoal != null ? $"{currentGoal.Label} (done)" : "Thinking";
+            }
+        }
 
         public bool IsWanting => WantFrustration.IsWanting(vitals.Meters);
+
+        /// <summary>สำเนาค่าความไม่สมบูรณ์ของตัวนี้ตอนเล่น หน้า debug ปรับได้โดยไม่แก้ไฟล์ Profile</summary>
+        public ImperfectionSettings Imperfection => imperfectionSettings;
+
+        // ให้ AgentDebugSnapshot อ่านสถานะของแต่ละชั้น
+        internal AIProfileSO Profile => profile;
+        internal AgentVitals Vitals => vitals;
+        internal AgentMemory Memory => memory;
+        internal AgentContext Context => context;
+        internal GoalSelector Selector => selector;
+        internal PlanExecutor Executor => executor;
+        internal AgentHistory History => history;
+        internal AIGoalSO CurrentGoal => currentGoal;
+        internal bool Committed => committed;
+        internal string HoldReason => AITime.Now < holdUntil ? holdReason : null;
 
         private void Awake()
         {
@@ -56,7 +93,8 @@ namespace ProjectCook.AI
             }
 
             context = new AgentContext(this, transform, mover, vitals.Meters) { HomeSpot = homeSpot };
-            imperfection = new ImperfectionRoller(profile.Imperfection, seed != 0 ? seed : Random.Range(int.MinValue, int.MaxValue));
+            imperfectionSettings = JsonUtility.FromJson<ImperfectionSettings>(JsonUtility.ToJson(profile.Imperfection));
+            imperfection = new ImperfectionRoller(imperfectionSettings, seed != 0 ? seed : Random.Range(int.MinValue, int.MaxValue));
             objectSensor = new SmartObjectSensor(transform, memory, imperfection, () => vitals.Wellbeing.Value, () => context.Target);
             selector = new GoalSelector(profile.Goals, profile.Inertia, imperfection);
             planner = new GoalPlanner(profile, context, memory);
@@ -86,22 +124,39 @@ namespace ProjectCook.AI
         {
             holdReason = reason;
             holdUntil = float.PositiveInfinity;
+            history.Record(AITime.Now, "Paused: " + reason);
         }
 
         /// <summary>เลิกหยุดหลังรออีก waitSeconds วินาที (0 = ทันที) แล้วทำแผนเดิมต่อหรือคิดใหม่</summary>
         public void Release(float waitSeconds, string waitReason)
         {
             holdReason = waitReason;
-            holdUntil = Time.time + waitSeconds;
+            holdUntil = AITime.Now + waitSeconds;
         }
 
         /// <summary>มีคนเติมสิ่งที่อยากให้แล้ว</summary>
-        public void FulfillWants() => wants.Fulfill(vitals.Meters);
+        public void FulfillWants()
+        {
+            wants.Fulfill(vitals.Meters);
+            history.Record(AITime.Now, "Wants fulfilled");
+        }
+
+        /// <summary>หน้า debug: ทำเหมือนแผนที่ทำอยู่ล้มเหลว</summary>
+        public void ForceFail()
+        {
+            if (executor.HasPlan) OnPlanFailed(AITime.Now, executor.Describe() + " (forced)");
+        }
+
+        /// <summary>หน้า debug: ทำเหมือนลืมกลางคัน</summary>
+        public void ForceLapse()
+        {
+            if (executor.HasPlan) Lapse(AITime.Now);
+        }
 
         private void Update()
         {
-            float now = Time.time;
-            float deltaTime = Time.deltaTime;
+            float now = AITime.Now;
+            float deltaTime = AITime.DeltaTime;
             float wellbeing = vitals.Wellbeing.Value;
 
             if (returnHome)
@@ -109,6 +164,7 @@ namespace ProjectCook.AI
                 returnHome = false;
                 if (homeSpot != null) mover.Warp(homeSpot.position, homeSpot.rotation);
                 memory.Clear();
+                history.Record(now, "Back at home spot after the scene was hidden");
             }
 
             wants.Advance(vitals.Meters, deltaTime / 60f);
@@ -124,15 +180,20 @@ namespace ProjectCook.AI
                 paused = false;
                 executor.Resume();
                 rethink = true;
+                history.Record(now, "Resumed");
             }
             if (now < lapseUntil) return;
 
-            mover.SetSpeedMultiplier(profile.SpeedMultiplier(wellbeing));
+            mover.SetSpeedMultiplier(profile.SpeedMultiplier(wellbeing) * AITime.Scale);
             context.UseTimeMultiplier = profile.UseTimeMultiplier(wellbeing);
 
             PlanStatus status = executor.Tick(deltaTime);
-            if (status == PlanStatus.Failed) OnPlanFailed(now);
-            if (status == PlanStatus.Finished) DropPlan();
+            if (status == PlanStatus.Failed) OnPlanFailed(now, executor.FailedStep);
+            if (status == PlanStatus.Finished)
+            {
+                history.Record(now, "Finished " + currentGoal.Label);
+                DropPlan();
+            }
             rethink |= status == PlanStatus.Failed || status == PlanStatus.Finished;
 
             if (executor.HasPlan && imperfection.RollLapse(wellbeing, deltaTime / 60f, now))
@@ -142,7 +203,6 @@ namespace ProjectCook.AI
             }
 
             if (rethink || now >= nextThink) Think(now, wellbeing);
-            UpdateSummary();
         }
 
         private void Think(float now, float wellbeing)
@@ -150,7 +210,7 @@ namespace ProjectCook.AI
             nextThink = now + profile.ThinkIntervalAt(wellbeing);
 
             // เปลี่ยนใจกลางแผนได้ก็ต่อเมื่อเป็นเรื่องที่สำคัญกว่า หรือของที่จะใช้ไม่ว่างแล้ว
-            bool committed = executor.HasPlan && planner.TargetStillBelievedFree(now);
+            committed = executor.HasPlan && planner.TargetStillBelievedFree(now);
             foreach (GoalChoice choice in selector.Rank(vitals.Meters, currentGoal, executor.HasPlan, wellbeing))
             {
                 if (!GoalSelector.MayReplace(choice.Goal, currentGoal, committed)) continue;
@@ -162,8 +222,19 @@ namespace ProjectCook.AI
         {
             if (!planner.TryPlan(goal, now)) return false;
 
+            // สำเร็จอยู่แล้ว (เช่น ยืนที่จุดประจำอยู่แล้ว) ไม่มีอะไรต้องทำ และไม่จดซ้ำทุกรอบคิด
+            if (planner.Plan.Count == 0)
+            {
+                executor.Abort();
+                currentGoal = goal;
+                return true;
+            }
+
             executor.Begin(planner.Plan, context);
             currentGoal = goal;
+            committed = true;
+            string target = context.Target != null ? " at " + context.Target.Label : string.Empty;
+            history.Record(now, $"Chose {goal.Label}{target} because {Reason(goal)}");
             return true;
         }
 
@@ -172,21 +243,21 @@ namespace ProjectCook.AI
             if (!paused) executor.Pause();
             paused = true;
             mover.Stop();
-            Summary = holdReason;
         }
 
         private void Lapse(float now)
         {
-            string forgotten = executor.Describe();
+            forgotten = executor.Describe();
             DropPlan();
             lapseUntil = now + profile.LapsePauseSeconds;
-            Summary = $"Forgot what it was doing (was {forgotten})";
+            history.Record(now, "Forgot: " + forgotten);
         }
 
-        private void OnPlanFailed(float now)
+        private void OnPlanFailed(float now, string step)
         {
             if (context.Target != null) memory.RememberFailure(context.Target, now, profile.FailureMemorySeconds);
             if (profile.Frustration != null) vitals.Meters.Change(profile.Frustration, profile.FrustrationPerFailure);
+            history.Record(now, $"Failed: {step}, frustration +{profile.FrustrationPerFailure:0}");
             DropPlan();
         }
 
@@ -195,19 +266,7 @@ namespace ProjectCook.AI
             executor.Abort();
             planner.ReleaseTarget();
             currentGoal = null;
-        }
-
-        private void UpdateSummary()
-        {
-            string doing = executor.Describe();
-            if (doing != null)
-            {
-                Summary = $"{doing} because {Reason(currentGoal)}";
-            }
-            else if (Time.time >= lapseUntil)
-            {
-                Summary = currentGoal != null ? $"{currentGoal.Label} (done)" : "Thinking";
-            }
+            committed = false;
         }
 
         private string Reason(AIGoalSO goal)

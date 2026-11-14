@@ -2,37 +2,34 @@ using UnityEngine;
 
 namespace ProjectCook.Cooking
 {
-    /// <summary>แสดงผลความสุกของวัตถุดิบลงทุก Renderer ในตัว (Material Property Block, Color & Shader Progress Blending)</summary>
+    /// <summary>แสดงความสุกของวัตถุดิบลงทุก Renderer ในตัว ผ่าน MaterialPropertyBlock</summary>
+    // ค่าที่ไม่ได้ตั้งใน block ใช้ค่าของ material เอง (เช่น texture) จึงตั้งเฉพาะค่าที่เปลี่ยนตามความสุก
+    // CookingMaterial ไล่ดิบ→สุก→ไหม้เองจาก progress ส่วน _BaseColor ใช้กับ material ทั่วไป (URP Lit) เช่นผักที่ไม่มี CookingMaterial
     [DisallowMultipleComponent]
     public class IngredientVisuals : MonoBehaviour
     {
-        // ทุกชิ้นของวัตถุดิบเดียวกันใช้ material และค่าเดียวกันเสมอ จึงใช้ block เดียวส่งให้ทุกตัว
-        private Renderer[] renderers;
-        private MaterialPropertyBlock propertyBlock;
+        // เปลี่ยนน้อยกว่านี้ตาแยกไม่ออก ไม่ต้องส่งค่าใหม่ให้ GPU
+        private const float ColorThresholdSqr = 0.000025f;
+        private const float ValueThreshold = 0.005f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
-        private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
-        private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
-        private static readonly int CookedMapId = Shader.PropertyToID("_CookedMap");
         private static readonly int SideAProgressId = Shader.PropertyToID("_SideAProgress");
         private static readonly int SideBProgressId = Shader.PropertyToID("_SideBProgress");
         private static readonly int BurntColorId = Shader.PropertyToID("_BurntColor");
         private static readonly int TintIntensityId = Shader.PropertyToID("_TintIntensity");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
-        private int customColorPropertyId;
 
-        private Color lastAppliedColor;
-        private float lastAppliedSideAProgress = -1f;
-        private float lastAppliedSideBProgress = -1f;
-        private float lastAppliedSmoothness = -1f;
-        private bool isColorInitialized = false;
+        // ทุกชิ้นของวัตถุดิบเดียวกันใช้ material และค่าเดียวกันเสมอ จึงใช้ block เดียวส่งให้ทุกตัว
+        private Renderer[] renderers;
+        private MaterialPropertyBlock propertyBlock;
 
-        private Material cachedCookingMat;
-        private Texture cachedRawTex;
-        private Texture cachedCookedTex;
-        private float cachedBaseSmoothness = -1f;
-        private bool isMaterialCached = false;
+        private Material blockMaterial;
+        private float baseSmoothness;
+        private bool applied;
+        private Color lastColor;
+        private float lastSideA;
+        private float lastSideB;
+        private float lastSmoothness;
 
         public void Init()
         {
@@ -42,6 +39,63 @@ namespace ProjectCook.Cooking
 
         private bool HasRenderers => renderers != null && renderers.Length > 0;
 
+        /// <summary>ตั้งการแสดงผลใหม่ทั้งชุดตามข้อมูลวัตถุดิบ</summary>
+        public void Configure(IngredientDataSO data, float sideACookTime, float sideBCookTime, float omniCookTime)
+        {
+            if (HasRenderers && data != null && data.CookingMaterial != null) SetSharedMaterial(data.CookingMaterial);
+            applied = false;
+            ApplyVisuals(data, sideACookTime, sideBCookTime, omniCookTime);
+        }
+
+        /// <summary>สลับ material เฉพาะตอนไหม้ (ถ้าตั้ง BurntMaterial ไว้) ดิบ→สุกให้ shader ของ CookingMaterial ไล่เอง</summary>
+        public void UpdateMaterialForState(CookingState state, IngredientDataSO data)
+        {
+            if (!HasRenderers || data == null) return;
+
+            Material target = state == CookingState.Burnt && data.BurntMaterial != null ? data.BurntMaterial : data.CookingMaterial;
+            if (target != null && renderers[0].sharedMaterial != target) SetSharedMaterial(target);
+        }
+
+        public void ApplyVisuals(IngredientDataSO data, float sideACookTime, float sideBCookTime, float omniCookTime)
+        {
+            if (!HasRenderers || data == null) return;
+
+            Material material = renderers[0].sharedMaterial;
+            if (material != blockMaterial)
+            {
+                // block ยังถือค่าของ material เก่า ล้างทิ้งแล้วอ่านความเงาตั้งต้นของตัวใหม่
+                propertyBlock.Clear();
+                blockMaterial = material;
+                baseSmoothness = material != null && material.HasProperty(SmoothnessId) ? material.GetFloat(SmoothnessId) : data.RawSmoothness;
+                applied = false;
+            }
+
+            float sideA = data.IsTwoSidedCooking ? Progress(sideACookTime, data) : Progress(omniCookTime, data);
+            float sideB = data.IsTwoSidedCooking ? Progress(sideBCookTime, data) : sideA;
+            float cookTime = data.IsTwoSidedCooking ? (sideACookTime + sideBCookTime) * 0.5f : omniCookTime;
+            Color color = BurntTint(data, cookTime);
+            float smoothness = SmoothnessAt(data, cookTime);
+
+            if (applied && !HasVisibleChange(color, sideA, sideB, smoothness)) return;
+
+            lastColor = color;
+            lastSideA = sideA;
+            lastSideB = sideB;
+            lastSmoothness = smoothness;
+            applied = true;
+
+            propertyBlock.SetColor(BaseColorId, color);
+            propertyBlock.SetFloat(SideAProgressId, sideA);
+            propertyBlock.SetFloat(SideBProgressId, sideB);
+            propertyBlock.SetColor(BurntColorId, data.BurntColor);
+            propertyBlock.SetFloat(TintIntensityId, data.TintIntensity);
+            propertyBlock.SetFloat(SmoothnessId, smoothness);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].SetPropertyBlock(propertyBlock);
+            }
+        }
+
         private void SetSharedMaterial(Material material)
         {
             for (int i = 0; i < renderers.Length; i++)
@@ -50,219 +104,38 @@ namespace ProjectCook.Cooking
             }
         }
 
-        /// <summary>ตั้งค่าการแสดงผลใหม่ทั้งชุดตามข้อมูลวัตถุดิบที่ได้รับ</summary>
-        public void Configure(IngredientDataSO data, float sideACookTime, float sideBCookTime, float omniCookTime)
+        private bool HasVisibleChange(Color color, float sideA, float sideB, float smoothness)
         {
-            UpdateColorPropertyId(data);
-            ApplyInitialMaterial(data);
-            ResetAppliedStates();
-            ApplyVisuals(data, sideACookTime, sideBCookTime, omniCookTime);
+            Color diff = color - lastColor;
+            return diff.r * diff.r + diff.g * diff.g + diff.b * diff.b + diff.a * diff.a >= ColorThresholdSqr
+                   || Mathf.Abs(sideA - lastSideA) >= ValueThreshold
+                   || Mathf.Abs(sideB - lastSideB) >= ValueThreshold
+                   || Mathf.Abs(smoothness - lastSmoothness) >= ValueThreshold;
         }
 
-        private void UpdateColorPropertyId(IngredientDataSO data)
+        private static float Progress(float time, IngredientDataSO data) => data.CookTime > 0f ? time / data.CookTime : 0f;
+
+        // 0 = เพิ่งสุก 1 = ไหม้เต็มที่
+        private static float BurnRatio(IngredientDataSO data, float cookTime) =>
+            data.BurnTime > 0f ? Mathf.Clamp01((cookTime - data.CookTime) / data.BurnTime) : 1f;
+
+        private float SmoothnessAt(IngredientDataSO data, float cookTime)
         {
-            if (data != null && !string.IsNullOrEmpty(data.ColorPropertyName))
-            {
-                customColorPropertyId = Shader.PropertyToID(data.ColorPropertyName);
-            }
-            else
-            {
-                customColorPropertyId = ColorId;
-            }
+            if (cookTime > data.CookTime) return Mathf.Lerp(data.CookedSmoothness, data.BurntSmoothness, BurnRatio(data, cookTime));
+
+            float cookRatio = data.CookTime > 0f ? Mathf.Clamp01(cookTime / data.CookTime) : 1f;
+            return Mathf.Lerp(baseSmoothness, data.CookedSmoothness, cookRatio);
         }
 
-        private void ApplyInitialMaterial(IngredientDataSO data)
+        // ไม่ไหม้ = ขาว (ไม่ย้อมสี) ไหม้แล้วไล่เข้าหาสีไหม้ตามความเข้มที่ตั้งไว้
+        private static Color BurntTint(IngredientDataSO data, float cookTime)
         {
-            if (HasRenderers && data != null && data.CookingMaterial != null)
-            {
-                SetSharedMaterial(data.CookingMaterial);
-            }
-        }
+            if (cookTime <= data.CookTime) return Color.white;
 
-        private void ResetAppliedStates()
-        {
-            isColorInitialized = false;
-            isMaterialCached = false;
-            lastAppliedSideAProgress = -1f;
-            lastAppliedSideBProgress = -1f;
-            lastAppliedSmoothness = -1f;
-        }
-
-        private void CacheMaterialProperties(Material mat, IngredientDataSO data)
-        {
-            cachedCookingMat = mat;
-            cachedRawTex = null;
-            cachedCookedTex = null;
-            cachedBaseSmoothness = data != null ? data.RawSmoothness : 0.5f;
-
-            if (mat != null)
-            {
-                if (mat.HasProperty(BaseMapId))
-                {
-                    cachedRawTex = mat.GetTexture(BaseMapId);
-                }
-                else if (mat.HasProperty(MainTexId))
-                {
-                    cachedRawTex = mat.mainTexture;
-                }
-
-                if (mat.HasProperty(CookedMapId))
-                {
-                    cachedCookedTex = mat.GetTexture(CookedMapId);
-                }
-
-                if (mat.HasProperty(SmoothnessId))
-                {
-                    cachedBaseSmoothness = mat.GetFloat(SmoothnessId);
-                }
-            }
-            isMaterialCached = true;
-        }
-
-        /// <summary>ส่ง Texture ที่แคชไว้เข้า MaterialPropertyBlock เพียงครั้งเดียวตอนเปลี่ยน Material</summary>
-        private void ApplyCachedTexturesToBlock()
-        {
-            if (propertyBlock == null) return;
-
-            if (cachedRawTex != null)
-            {
-                propertyBlock.SetTexture(BaseMapId, cachedRawTex);
-                propertyBlock.SetTexture(MainTexId, cachedRawTex);
-            }
-
-            if (cachedCookedTex != null)
-            {
-                propertyBlock.SetTexture(CookedMapId, cachedCookedTex);
-            }
-        }
-
-        /// <summary>สลับ Material ตามสภาวะความสุก (Raw -> Cooked -> Burnt)</summary>
-        public void UpdateMaterialForState(CookingState state, IngredientDataSO data)
-        {
-            if (!HasRenderers || data == null) return;
-
-            // ดิบ→สุกให้ Shader ของ CookingMaterial ไล่ Texture เอง สลับ Material เฉพาะตอนไหม้
-            Material targetMat = state == CookingState.Burnt && data.BurntMaterial != null
-                ? data.BurntMaterial
-                : data.CookingMaterial;
-
-            if (targetMat != null && renderers[0].sharedMaterial != targetMat)
-            {
-                SetSharedMaterial(targetMat);
-                ResetAppliedStates();
-            }
-        }
-
-        /// <summary>อัปเดตสีและ Texture ของ Material แบบ Smooth Transition ด้วย MaterialPropertyBlock</summary>
-        public void ApplyVisuals(IngredientDataSO data, float sideACookTime, float sideBCookTime, float omniCookTime)
-        {
-            if (!HasRenderers || data == null) return;
-
-            Color targetColor = CalculateCurrentColor(data, sideACookTime, sideBCookTime, omniCookTime);
-
-            float normSideA = 0f;
-            float normSideB = 0f;
-            if (data.IsTwoSidedCooking)
-            {
-                normSideA = data.CookTime > 0 ? (sideACookTime / data.CookTime) : 0f;
-                normSideB = data.CookTime > 0 ? (sideBCookTime / data.CookTime) : 0f;
-            }
-            else
-            {
-                float normOmni = data.CookTime > 0 ? (omniCookTime / data.CookTime) : 0f;
-                normSideA = normOmni;
-                normSideB = normOmni;
-            }
-
-            Material targetMat = data.CookingMaterial != null ? data.CookingMaterial : renderers[0].sharedMaterial;
-
-            if (!isMaterialCached || cachedCookingMat != targetMat)
-            {
-                CacheMaterialProperties(targetMat, data);
-
-                // Texture ไม่เปลี่ยนระหว่างทอด จึงส่งเข้า PropertyBlock เพียงครั้งเดียวตอนเปลี่ยน Material
-                ApplyCachedTexturesToBlock();
-
-                // บังคับให้รอบนี้ส่งค่าเข้า GPU เสมอ เพราะเพิ่งเปลี่ยน Material ใหม่
-                isColorInitialized = false;
-            }
-
-            float baseRawSmoothness = cachedBaseSmoothness;
-            float effectiveTime = data.IsTwoSidedCooking ? (sideACookTime + sideBCookTime) * 0.5f : omniCookTime;
-            float currentSmoothness = baseRawSmoothness;
-
-            if (effectiveTime <= data.CookTime)
-            {
-                float cookRatio = data.CookTime > 0 ? Mathf.Clamp01(effectiveTime / data.CookTime) : 1f;
-                currentSmoothness = Mathf.Lerp(baseRawSmoothness, data.CookedSmoothness, cookRatio);
-            }
-            else
-            {
-                float burnRatio = data.BurnTime > 0 ? Mathf.Clamp01((effectiveTime - data.CookTime) / data.BurnTime) : 1f;
-                currentSmoothness = Mathf.Lerp(data.CookedSmoothness, data.BurntSmoothness, burnRatio);
-            }
-
-            // Smart Dirty Check: ป้องกันการส่งค่าเข้า GPU ซ้ำ เมื่อค่าไม่มีการเปลี่ยนแปลงที่มีนัยสำคัญทางสายตา
-            if (isColorInitialized)
-            {
-                float colorDiffSqr = (targetColor.r - lastAppliedColor.r) * (targetColor.r - lastAppliedColor.r) +
-                                     (targetColor.g - lastAppliedColor.g) * (targetColor.g - lastAppliedColor.g) +
-                                     (targetColor.b - lastAppliedColor.b) * (targetColor.b - lastAppliedColor.b) +
-                                     (targetColor.a - lastAppliedColor.a) * (targetColor.a - lastAppliedColor.a);
-
-                bool isColorDirty = colorDiffSqr >= 0.000025f;
-                bool isSideADirty = Mathf.Abs(normSideA - lastAppliedSideAProgress) >= 0.005f;
-                bool isSideBDirty = Mathf.Abs(normSideB - lastAppliedSideBProgress) >= 0.005f;
-                bool isSmoothnessDirty = Mathf.Abs(currentSmoothness - lastAppliedSmoothness) >= 0.005f;
-
-                if (!isColorDirty && !isSideADirty && !isSideBDirty && !isSmoothnessDirty)
-                {
-                    return;
-                }
-            }
-
-            lastAppliedColor = targetColor;
-            lastAppliedSideAProgress = normSideA;
-            lastAppliedSideBProgress = normSideB;
-            lastAppliedSmoothness = currentSmoothness;
-            isColorInitialized = true;
-
-            propertyBlock.SetColor(BaseColorId, targetColor);
-            propertyBlock.SetColor(ColorId, targetColor);
-            if (customColorPropertyId != 0 && customColorPropertyId != BaseColorId && customColorPropertyId != ColorId)
-            {
-                propertyBlock.SetColor(customColorPropertyId, targetColor);
-            }
-
-            propertyBlock.SetFloat(SideAProgressId, normSideA);
-            propertyBlock.SetFloat(SideBProgressId, normSideB);
-            propertyBlock.SetColor(BurntColorId, data.BurntColor);
-            propertyBlock.SetFloat(TintIntensityId, data.TintIntensity);
-
-            propertyBlock.SetFloat(SmoothnessId, currentSmoothness);
-
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                renderers[i].SetPropertyBlock(propertyBlock);
-            }
-        }
-
-        private Color CalculateCurrentColor(IngredientDataSO data, float sideACookTime, float sideBCookTime, float omniCookTime)
-        {
-            float effectiveTime = data.IsTwoSidedCooking ? (sideACookTime + sideBCookTime) * 0.5f : omniCookTime;
-
-            if (effectiveTime <= data.CookTime)
-            {
-                return Color.white;
-            }
-
-            float burnProgress = data.BurnTime > 0 ? Mathf.Clamp01((effectiveTime - data.CookTime) / data.BurnTime) : 1f;
-            float intensity = data != null ? Mathf.Clamp01(data.TintIntensity) : 0.5f;
-            Color targetBurntColor = Color.Lerp(Color.white, data.BurntColor, burnProgress);
-
-            Color finalColor = Color.Lerp(Color.white, targetBurntColor, intensity);
-            finalColor.a = 1f;
-            return finalColor;
+            Color burnt = Color.Lerp(Color.white, data.BurntColor, BurnRatio(data, cookTime));
+            Color tint = Color.Lerp(Color.white, burnt, Mathf.Clamp01(data.TintIntensity));
+            tint.a = 1f;
+            return tint;
         }
     }
 }

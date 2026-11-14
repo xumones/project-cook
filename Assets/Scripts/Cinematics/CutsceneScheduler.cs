@@ -16,8 +16,6 @@ namespace ProjectCook.Cinematics
         private readonly CutsceneQueue queue = new CutsceneQueue();
         private readonly List<CutsceneStage> stages = new List<CutsceneStage>();
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance อาจคืน null ก่อน OnDestroy
-        private GameModeManager gameMode;
         private CutscenePlayer player;
 
         public string SectionKey => "cutscenes";
@@ -28,6 +26,7 @@ namespace ProjectCook.Cinematics
             MessageBus<QuestStarted>.Subscribe(HandleQuestStarted);
             MessageBus<QuestCompleted>.Subscribe(HandleQuestCompleted);
             MessageBus<DialogueEnded>.Subscribe(HandleDialogueEnded);
+            GameModeManager.ModeChanged += HandleModeChanged;
         }
 
         private void OnDisable()
@@ -36,20 +35,18 @@ namespace ProjectCook.Cinematics
             MessageBus<QuestStarted>.Unsubscribe(HandleQuestStarted);
             MessageBus<QuestCompleted>.Unsubscribe(HandleQuestCompleted);
             MessageBus<DialogueEnded>.Unsubscribe(HandleDialogueEnded);
+            GameModeManager.ModeChanged -= HandleModeChanged;
         }
 
         private void Start()
         {
-            gameMode = GameModeManager.Instance;
             player = CutscenePlayer.Instance;
-            gameMode.ModeChanged += HandleModeChanged;
             player.Completed += queue.Complete;
             SaveService.Instance?.Register(this);
         }
 
         protected override void OnDestroy()
         {
-            if (gameMode != null) gameMode.ModeChanged -= HandleModeChanged;
             if (player != null) player.Completed -= queue.Complete;
             SaveService.Instance?.Unregister(this);
             base.OnDestroy();
@@ -105,7 +102,8 @@ namespace ProjectCook.Cinematics
 
         private void TryPlayNext()
         {
-            if (player == null || player.IsPlaying || gameMode.CurrentMode != GameMode.Exploring) return;
+            GameModeManager gameMode = GameModeManager.Instance;
+            if (player == null || player.IsPlaying || gameMode == null || gameMode.CurrentMode != GameMode.Exploring) return;
 
             foreach (string id in queue.Pending)
             {

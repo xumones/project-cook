@@ -49,7 +49,7 @@ namespace ProjectCook.Stations
             // โหมด Station ปิดการหยิบอยู่แล้ว จึงกันแค่ตอนเข้าพอ
             if (IsBlockedByHeldItem)
             {
-                Debug.Log($"[{GetType().Name}] เข้า {name} ไม่ได้: ต้องวางของในมือก่อน");
+                DevLog.Refused(this, $"เข้า {name}", "ต้องวางของในมือก่อน");
                 return;
             }
 

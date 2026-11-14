@@ -21,7 +21,17 @@ namespace ProjectCook.AI
         public bool HasPlan => index < steps.Count;
         public bool IsPaused => HasPlan && run == null;
 
+        /// <summary>ขั้นทั้งหมดของแผนที่ทำอยู่ และขั้นที่ถึงแล้ว</summary>
+        public IReadOnlyList<AIActionSO> Steps => steps;
+        public int Index => index;
+
+        /// <summary>ขั้นที่ล้มเหลวครั้งล่าสุด เช่น "Using Sofa" (ตั้งเฉพาะตอนล้มเหลว ไม่สร้างข้อความทุกเฟรม)</summary>
+        public string FailedStep { get; private set; }
+
         public string Describe() => run != null ? run.Describe() : null;
+
+        /// <summary>ความคืบหน้าของขั้นที่ทำอยู่ เช่น "12 / 20 s" null = ขั้นนี้ไม่มีให้บอก</summary>
+        public string Progress() => run?.Progress();
 
         public void Begin(IEnumerable<AIActionSO> plan, AgentContext agentContext)
         {
@@ -39,6 +49,7 @@ namespace ProjectCook.AI
             if (status == ActionStatus.Running) return PlanStatus.Running;
             if (status == ActionStatus.Failed)
             {
+                FailedStep = run.Describe();
                 Abort();
                 return PlanStatus.Failed;
             }

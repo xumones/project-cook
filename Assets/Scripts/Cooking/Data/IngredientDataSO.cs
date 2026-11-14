@@ -40,9 +40,6 @@ namespace ProjectCook.Cooking
         [Tooltip("สีของวัตถุดิบตอนไหม้ (Burnt Color)")]
         [SerializeField] private Color burntColor = new Color(0.35f, 0.3f, 0.3f, 1f);
 
-        [Tooltip("ชื่อ Shader Property สำหรับเปลี่ยนสี (เช่น _Color หรือ _BaseColor)")]
-        [SerializeField] private string colorPropertyName = "_Color";
-
         [Header("Visual Properties (Material Smoothness / Oil Glossiness)")]
         [Tooltip("ความฉ่ำมันเงาสะท้อนแสง (Oil Glossiness) ตอนวัตถุดิบดิบ (0.0 ถึง 1.0)")]
         [Range(0f, 1f)]
@@ -87,7 +84,6 @@ namespace ProjectCook.Cooking
         public Material BurntMaterial => burntMaterial;
         public float TintIntensity => tintIntensity;
         public Color BurntColor => burntColor;
-        public string ColorPropertyName => colorPropertyName;
         public float RawSmoothness => rawSmoothness;
         public float CookedSmoothness => cookedSmoothness;
         public float BurntSmoothness => burntSmoothness;

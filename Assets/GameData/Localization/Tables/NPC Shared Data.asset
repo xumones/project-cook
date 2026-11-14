@@ -343,6 +343,14 @@ MonoBehaviour:
     m_Key: npc.gift.thanks
     m_Metadata:
       m_Items: []
+  - m_Id: 17853448558026752
+    m_Key: title.unknow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17853595232837632
+    m_Key: test.title.knowed
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

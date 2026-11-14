@@ -25,11 +25,11 @@ namespace ProjectCook.NPC
 
         [SerializeField] private LocalizedString displayName;
 
+        [Tooltip("บรรทัดเล็กใต้ชื่อในหน้าต่างคุย เช่น ตำแหน่งหรือสังกัด เว้นว่าง = ไม่แสดง")]
+        [SerializeField] private LocalizedString title;
+
         [Tooltip("font และขนาดตัวหนังสือในหน้าต่างคุย เว้นว่าง = หน้าตาปกติ")]
         [SerializeField] private DialogueTextStyleSO textStyle;
-
-        [Tooltip("ภาพตัวละคร แสดงในหน้าต่างคุย เว้นว่าง = ซ่อนรูป")]
-        [SerializeField] private Sprite characterSprite;
 
         [Header("Lines")]
         [Tooltip("ทักทายตอนเริ่มคุย ว่างไว้ = ขึ้นเมนูทันที")]
@@ -58,12 +58,11 @@ namespace ProjectCook.NPC
 
         public string NpcId => npcId;
         public LocalizedString DisplayName => displayName;
+        public LocalizedString Title => title;
         public DialogueTextStyleSO TextStyle => textStyle;
-        public Sprite CharacterSprite => characterSprite;
 
         // บทพูดใน cutscene ใช้ไฟล์นี้เป็นผู้พูดได้ตรงๆ โดยไม่ต้องมีตัว NPC ในฉาก
         string ISpeakerIdentity.SpeakerId => npcId;
-        Sprite ISpeakerIdentity.Portrait => characterSprite;
         public LineSet Greeting => greeting;
         public LineSet Chat => chat;
         public LineSet GiftThanks => giftThanks;

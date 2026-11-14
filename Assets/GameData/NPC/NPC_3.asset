@@ -23,7 +23,6 @@ MonoBehaviour:
     m_WaitForCompletion: 0
     m_LocalVariables: []
   textStyle: {fileID: 0}
-  characterSprite: {fileID: 0}
   greeting:
     variants:
     - m_TableReference:

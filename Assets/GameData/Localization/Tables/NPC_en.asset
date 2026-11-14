@@ -26,8 +26,10 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4224764157952
-    m_Localized: "Crispy or burnt, it doesn't really matter. If you're out of bacon,
-      I've still got some for you it free so take \nit as much as you want."
+    m_Localized: 'Crispy or burnt, it doesn''t really matter. If you''re out of bacon,
+
+      I''ve
+      still got some for you it free so take it as much as you want.'
     m_Metadata:
       m_Items: []
   - m_Id: 4224764157953
@@ -195,9 +197,7 @@ MonoBehaviour:
   - m_Id: 4224772546594
     m_Localized: "You know, maybe everything happened a bit too fast... for you,
       for me, for all of us. But hey, I\u2019m right here now, and you\u2019re here
-      with us too. So maybe, if you just \"stand still for a moment\", you might
-      figure out what to do next. Or you could just take a \"seat\" somewhere around
-      here and think it over."
+      with us too."
     m_Metadata:
       m_Items: []
   - m_Id: 4224772546595
@@ -410,6 +410,14 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 9806713667526656
     m_Localized: Oh, for me? Thank you!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17853448558026752
+    m_Localized: ???
+    m_Metadata:
+      m_Items: []
+  - m_Id: 17853595232837632
+    m_Localized: A familiar face
     m_Metadata:
       m_Items: []
   references:

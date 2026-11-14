@@ -23,28 +23,22 @@ namespace ProjectCook.NPC
         private bool facingPlayer;
         private bool turning;
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance อาจคืน null ก่อน OnDestroy
-        private GameModeManager gameMode;
-
         private void Awake()
         {
             character = GetComponent<NPCCharacter>();
             mover = GetComponent<AgentMover>();
         }
 
-        private void OnEnable() => MessageBus<DialogueStarted>.Subscribe(HandleStarted);
-
-        private void OnDisable() => MessageBus<DialogueStarted>.Unsubscribe(HandleStarted);
-
-        private void Start()
+        private void OnEnable()
         {
-            gameMode = GameModeManager.Instance;
-            if (gameMode != null) gameMode.ModeChanged += HandleModeChanged;
+            MessageBus<DialogueStarted>.Subscribe(HandleStarted);
+            GameModeManager.ModeChanged += HandleModeChanged;
         }
 
-        private void OnDestroy()
+        private void OnDisable()
         {
-            if (gameMode != null) gameMode.ModeChanged -= HandleModeChanged;
+            MessageBus<DialogueStarted>.Unsubscribe(HandleStarted);
+            GameModeManager.ModeChanged -= HandleModeChanged;
         }
 
         private void Update()

@@ -36,10 +36,19 @@ namespace ProjectCook.Inventory
 
         private void Confirm() => confirmed?.Invoke(TakeAll());
 
-        // ยืนยันแล้วกล่องว่าง ที่เหลือคือของที่ผู้เล่นใส่แล้วเปลี่ยนใจ
+        // ยืนยันแล้วกล่องว่าง ที่เหลือคือของที่ผู้เล่นใส่แล้วเปลี่ยนใจ ต้องเรียก closed เสมอ ไม่งั้นเกมค้างอยู่ในโหมดกระเป๋า
         private void Close()
         {
-            foreach (ItemInstance item in TakeAll()) PlayerItemTransfer.Instance.GiveBack(item);
+            List<ItemInstance> items = TakeAll();
+            PlayerItemTransfer transfer = PlayerItemTransfer.Instance;
+            if (transfer != null)
+            {
+                foreach (ItemInstance item in items) transfer.GiveBack(item);
+            }
+            else if (items.Count > 0)
+            {
+                Debug.LogError($"[HandoverBox] ไม่พบ PlayerItemTransfer ของ {items.Count} ชิ้นคืนผู้เล่นไม่ได้และหายไป", this);
+            }
 
             Action onClosed = closed;
             confirmed = null;

@@ -103,8 +103,16 @@ Editor             (เครื่องมือใน Editor เท่าน�
 - UI ของสถานีมี Canvas ของตัวเองอยู่ใต้สถานี (เช่น `Discplayer/DiscPlayerCanvas`) เพราะ object อ้างข้ามฉากไม่ได้
 
 ### ช่องข่าวกลาง
-- `MessageBus<T>` ใช้ประกาศว่า "เกิดอะไรขึ้น" ข่าวที่มีตอนนี้: `ItemCollected`, `DialogueStarted`, `DialogueBeatStarted`, `DialogueEnded`, `WorldEventTriggered`, `QuestStarted`, `QuestCompleted` ส่วนการสั่งให้ทำอะไร ให้เรียกเมธอดตรงๆ
+- `MessageBus<T>` ใช้ประกาศว่า "เกิดอะไรขึ้น" ข่าวที่มีตอนนี้: `ItemCollected`, `DialogueStarted`, `DialogueBeatStarted`, `DialogueOptionSelected`, `DialogueEnded`, `WorldEventTriggered`, `QuestStarted`, `QuestCompleted` ส่วนการสั่งให้ทำอะไร ให้เรียกเมธอดตรงๆ
 - `DialogueEnded` ถูกส่งก่อนออกจากโหมด Dialogue ระบบที่รอให้คุยจบจึงเปิดคำขอทันก่อนเกมกลับไปเดินสำรวจ
+
+### บทสนทนา
+- `DialogueRunner` คุมลำดับการคุยและอ่านปุ่ม (Dialogue: Submit = F, Navigate = W/S, Leave = Q/Esc) ส่วน `DialogueUI` แสดงผลอย่างเดียว บทพูดใน cutscene ใช้หน้าต่างเดียวกันผ่าน `PlayLine` (Leave ไม่มีผล)
+- หน้าต่างคือพื้นล่างไล่ดำ (`Image/Dialogue/DialogueFade.png`) ไม่มีกรอบ เฟดเข้าออกด้วยเวลาจริง หัวมีชื่อ + ตำแหน่ง (`NPCProfileSO.Title` ว่าง = ไม่แสดง) พื้นไล่ดำสูงคงที่
+- ประโยคยาวแบ่งหน้าตามความสูงของกล่อง Line (TMP Page) ทุกจุดที่พิมพ์จบจะขึ้นเครื่องหมายให้กดต่อแล้วรอ F (หน้าถัดไป / ปิด / เปิดคำตอบ) คำตอบไม่ขึ้นเองตอนพิมพ์จบ ผู้เล่นจึงคุมจังหวะเองและข้อความไม่ขยับระหว่างอ่าน
+- แถบล่างแบ่งสองฝั่ง: ซ้าย (`LeftArea`) = ชื่อ + ตำแหน่ง + ประโยค, ขวา = รายการคำตอบ สัดส่วนตั้งที่ `DialogueUI.split` (ตั้งต้น 0.7) ประโยคไม่ขยับเลย เปิดคำตอบ = รายการเลื่อนเข้ามาจากขวาพร้อมค่อยๆ ปรากฏ เลือกแล้วรายการจางหาย
+- คำตอบแสดงเต็มประโยค ยาวก็ขึ้นบรรทัดใหม่ ไม่ย่อ รายการสูงเกิน Viewport จะเลื่อนตามข้อที่เลือกพร้อมขอบจาง ต้องเลื่อนไฮไลต์ก่อนยืนยัน ข้อที่เลือกค้างไฮไลต์ `confirmDelay` ก่อนทำงาน
+- ไอคอนมาจาก `DialogueOption.Kind`: Speech ไม่มีไอคอน, Quest / Give / Shop / Leave ใช้ภาพที่ตั้งใน `DialogueUI` ช่องว่าง = ไม่มีภาพแต่ยังกันที่ไว้
 
 ### เควส
 - `QuestLog` (Core) เป็นเจ้าของเควสทั้งหมด: รับข่าวเพื่อเดินความคืบหน้า จ่ายรางวัล และเริ่มเควสที่ตั้ง Start Item / Start Event ไว้ให้เอง

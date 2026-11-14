@@ -41,7 +41,7 @@ namespace ProjectCook.AI
 
         private void Update()
         {
-            float minutes = Time.deltaTime / 60f;
+            float minutes = AITime.DeltaTime / 60f;
             Meters.Advance(minutes);
             Wellbeing.Advance(Meters, minutes);
         }

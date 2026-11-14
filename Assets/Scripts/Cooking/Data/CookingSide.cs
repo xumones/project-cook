@@ -1,10 +1,15 @@
 namespace ProjectCook.Cooking
 {
-    /// <summary>ด้านของวัตถุดิบที่สัมผัสกับกระทะ/เตา</summary>
+    /// <summary>ด้านของวัตถุดิบที่แตะกระทะ</summary>
     public enum CookingSide
     {
-        Omni,   // รอบทิศทาง (สำหรับของชิ้นเล็ก เช่น นักเก็ต, เฟรนช์ฟรายส์)
-        SideA,  // ด้านล่าง (Bottom / Front side)
-        SideB   // ด้านบน (Top / Back side)
+        /// <summary>สุกรอบตัวพร้อมกัน ของชิ้นเล็ก เช่น นักเก็ต</summary>
+        Omni,
+
+        /// <summary>ด้านล่างของโมเดลแตะกระทะ (วางตามท่าปกติ)</summary>
+        SideA,
+
+        /// <summary>ด้านบนของโมเดลแตะกระทะ (ถูกพลิกแล้ว)</summary>
+        SideB
     }
 }

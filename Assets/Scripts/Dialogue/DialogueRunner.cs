@@ -14,18 +14,24 @@ namespace ProjectCook.Dialogue
     // บรรทัดเดี่ยวไม่อ่านปุ่มเอง ผู้เรียกเป็นเจ้าของปุ่มของโหมดตัวเองแล้วสั่ง AdvanceLine
     public class DialogueRunner : SceneSingleton<DialogueRunner>
     {
-        private enum Phase { Idle, Typing, Menu, AwaitClose }
+        private enum Phase { Idle, Typing, PageWait, AwaitMenu, Menu, Confirming, AwaitClose }
 
         [Header("Settings")]
         [SerializeField] private float typingSpeed = 0.03f;
+
+        [Tooltip("วินาทีที่ข้อที่เลือกค้างสีไฮไลต์ก่อนทำงาน")]
+        [Min(0f)]
+        [SerializeField] private float confirmDelay = 0.25f;
 
         [Tooltip("ตัวเลือกปิดการคุยที่ต่อท้ายเมนูทุกครั้ง")]
         [SerializeField] private LocalizedString farewellLabel;
 
         [Header("Input")]
-        [SerializeField] private InputActionReference advanceAction;
-        [SerializeField] private InputActionReference navigateAction;
+        [Tooltip("ไปต่อ / ยืนยันตัวเลือก")]
         [SerializeField] private InputActionReference submitAction;
+        [SerializeField] private InputActionReference navigateAction;
+        [Tooltip("ออกจากการคุยทันที ไม่มีผลกับบทพูดใน cutscene")]
+        [SerializeField] private InputActionReference leaveAction;
 
         [Header("UI")]
         [SerializeField] private DialogueUI dialogueUI;
@@ -37,9 +43,12 @@ namespace ProjectCook.Dialogue
         private readonly List<string> optionTexts = new List<string>();
         private int selectedIndex = -1;
 
-        private Coroutine typingCoroutine;
-        private string currentText;
+        // งานที่กำลังรอเวลาอยู่ (พิมพ์ทีละตัว หรือค้างไฮไลต์ก่อนยืนยัน) มีได้ทีละอย่าง
+        private Coroutine routine;
         private bool endAfterLine;
+        private int page;
+        private int pageCount;
+        private int pageEnd;
         private WaitForSecondsRealtime typingDelay;
 
         // โหมดบรรทัดเดี่ยว: มีค่า = มีบรรทัดค้างอยู่ รอผู้เรียกสั่งไปต่อ
@@ -48,20 +57,16 @@ namespace ProjectCook.Dialogue
 
         private void Update()
         {
-            if (lineMode) return;
+            if (lineMode || phase == Phase.Idle) return;
 
-            switch (phase)
+            if (leaveAction.WasPressedThisFrame())
             {
-                case Phase.Typing:
-                    if (advanceAction.WasPressedThisFrame()) SkipTyping();
-                    break;
-                case Phase.Menu:
-                    HandleMenuInput();
-                    break;
-                case Phase.AwaitClose:
-                    if (advanceAction.WasPressedThisFrame()) End();
-                    break;
+                End();
+                return;
             }
+
+            if (phase == Phase.Menu) HandleMenuInput();
+            else if (submitAction.WasPressedThisFrame()) Advance();
         }
 
         public void Begin(IDialogueSpeaker newSpeaker) => Begin(newSpeaker, null);
@@ -75,9 +80,8 @@ namespace ProjectCook.Dialogue
             GameModeManager.Instance?.Enter(this, GameMode.Dialogue);
             MessageBus<DialogueStarted>.Publish(new DialogueStarted(speaker.SpeakerId));
 
-            dialogueUI.ShowUI();
-            dialogueUI.SetTextStyle(speaker.TextStyle);
-            dialogueUI.SetSpeakerInfo(Resolve(speaker.DisplayName), speaker.Portrait);
+            dialogueUI.Show();
+            dialogueUI.SetSpeaker(Resolve(speaker.DisplayName), Resolve(speaker.Title), speaker.TextStyle);
 
             if (opening != null && !opening.IsEmpty)
             {
@@ -91,13 +95,14 @@ namespace ProjectCook.Dialogue
             }
             else
             {
+                dialogueUI.SetLine(string.Empty);
                 ShowMenu();
             }
         }
 
         private void End()
         {
-            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+            StopRoutine();
 
             string speakerId = speaker.SpeakerId;
             phase = Phase.Idle;
@@ -105,7 +110,7 @@ namespace ProjectCook.Dialogue
             optionTexts.Clear();
             speaker = null;
 
-            dialogueUI.HideUI();
+            dialogueUI.Hide();
             // ส่งก่อนออกจากโหมด ระบบที่รอให้คุยจบ (เช่น cutscene) จะเปิดคำขอทันก่อนเกมกลับไปเดินสำรวจ
             MessageBus<DialogueEnded>.Publish(new DialogueEnded(speakerId));
             GameModeManager.Instance?.Exit(this);
@@ -119,83 +124,104 @@ namespace ProjectCook.Dialogue
 
             lineMode = true;
             lineAdvanced = onAdvanced;
-            dialogueUI.ShowUI();
-            dialogueUI.SetTextStyle(lineSpeaker?.TextStyle);
-            dialogueUI.SetSpeakerInfo(Resolve(lineSpeaker?.DisplayName), lineSpeaker?.Portrait);
+            dialogueUI.Show();
+            dialogueUI.SetSpeaker(Resolve(lineSpeaker?.DisplayName), Resolve(lineSpeaker?.Title), lineSpeaker?.TextStyle);
             Say(line, endAfter: true);
         }
 
-        /// <summary>กดไปต่อของบรรทัดเดี่ยว: กำลังพิมพ์ = แสดงทั้งบรรทัด, พิมพ์จบแล้ว = แจ้งผู้เรียก</summary>
+        /// <summary>กดไปต่อของบรรทัดเดี่ยว: กำลังพิมพ์ = แสดงทั้งหน้า, มีหน้าต่อ = หน้าถัดไป, จบบรรทัดแล้ว = แจ้งผู้เรียก</summary>
         public void AdvanceLine()
         {
-            if (!lineMode) return;
-
-            if (phase == Phase.Typing)
-            {
-                SkipTyping();
-                return;
-            }
-
-            if (phase != Phase.AwaitClose) return;
-
-            phase = Phase.Idle;
-            Action advanced = lineAdvanced;
-            lineAdvanced = null;
-            advanced?.Invoke();
+            if (lineMode) Advance();
         }
 
         public void HideLine()
         {
             if (!lineMode) return;
 
-            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+            StopRoutine();
             phase = Phase.Idle;
             lineMode = false;
             lineAdvanced = null;
-            dialogueUI.HideUI();
+            dialogueUI.Hide();
+        }
+
+        private void Advance()
+        {
+            switch (phase)
+            {
+                case Phase.Typing:
+                    SkipTyping();
+                    break;
+                case Phase.PageWait:
+                    TypePage(page + 1);
+                    break;
+                case Phase.AwaitMenu:
+                    ShowMenu();
+                    break;
+                case Phase.AwaitClose:
+                    if (lineMode) FinishLine();
+                    else End();
+                    break;
+            }
+        }
+
+        private void FinishLine()
+        {
+            phase = Phase.Idle;
+            dialogueUI.SetContinuePrompt(false);
+            Action advanced = lineAdvanced;
+            lineAdvanced = null;
+            advanced?.Invoke();
         }
 
         private void Say(LocalizedString line, bool endAfter)
         {
             endAfterLine = endAfter;
-            currentText = Resolve(line);
-            phase = Phase.Typing;
-
-            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
-            typingCoroutine = StartCoroutine(TypeTextRoutine(currentText));
+            pageCount = dialogueUI.SetLine(Resolve(line));
+            TypePage(1);
         }
 
-        private IEnumerator TypeTextRoutine(string fullText)
+        private void TypePage(int newPage)
         {
-            int totalCharacters = dialogueUI.PrepareTypewriterText(fullText);
+            page = newPage;
+            dialogueUI.SetContinuePrompt(false);
+            dialogueUI.ShowPage(page, out int firstVisible, out pageEnd);
+            phase = Phase.Typing;
+
+            StopRoutine();
+            routine = StartCoroutine(TypePageRoutine(firstVisible));
+        }
+
+        private IEnumerator TypePageRoutine(int firstVisible)
+        {
             WaitForSecondsRealtime delay = GetTypingDelay();
 
-            for (int i = 1; i <= totalCharacters; i++)
+            for (int i = firstVisible + 1; i <= pageEnd; i++)
             {
-                dialogueUI.SetVisibleCharacterCount(i);
+                dialogueUI.SetVisibleCharacters(i);
                 yield return delay;
             }
 
-            OnLineFinished();
+            routine = null;
+            OnPageFinished();
         }
 
         private void SkipTyping()
         {
-            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
-            dialogueUI.SetDialogueText(currentText);
-            OnLineFinished();
+            StopRoutine();
+            dialogueUI.SetVisibleCharacters(pageEnd);
+            OnPageFinished();
         }
 
-        private void OnLineFinished()
+        // ทุกจุดจบรอผู้เล่นกดก่อน คำตอบจึงไม่ดันประโยคขึ้นระหว่างที่ยังอ่านไม่จบ
+        private void OnPageFinished()
         {
-            if (endAfterLine)
-            {
-                phase = Phase.AwaitClose;
-            }
-            else
-            {
-                ShowMenu();
-            }
+            if (page < pageCount) phase = Phase.PageWait;
+            else if (endAfterLine) phase = Phase.AwaitClose;
+            else phase = Phase.AwaitMenu;
+
+            dialogueUI.SetContinuePrompt(true);
         }
 
         // รวมตัวเลือกใหม่ทุกครั้ง เพราะตัวเลือกก่อนหน้าอาจเปลี่ยนสถานะไปแล้ว (รับเควส/ให้ของ)
@@ -204,7 +230,7 @@ namespace ProjectCook.Dialogue
             options.Clear();
             optionTexts.Clear();
             speaker.CollectOptions(options);
-            options.Add(new DialogueOption { Label = farewellLabel, EndsDialogue = true });
+            options.Add(new DialogueOption { Label = farewellLabel, Kind = DialogueOptionKind.Leave, EndsDialogue = true });
 
             for (int i = 0; i < options.Count; i++)
             {
@@ -213,8 +239,9 @@ namespace ProjectCook.Dialogue
 
             selectedIndex = -1;
             phase = Phase.Menu;
+            dialogueUI.SetContinuePrompt(false);
             PublishBeat(DialogueBeat.Menu);
-            dialogueUI.DisplayChoices(optionTexts);
+            dialogueUI.ShowOptions(optionTexts, options);
         }
 
         private void HandleMenuInput()
@@ -235,12 +262,26 @@ namespace ProjectCook.Dialogue
                 ? 0
                 : Mathf.Clamp(selectedIndex - direction, 0, options.Count - 1);
 
-            dialogueUI.SetHighlightedIndex(selectedIndex);
+            dialogueUI.SetSelected(selectedIndex);
         }
 
+        // ข้อที่เลือกค้างไฮไลต์ครู่หนึ่งก่อนทำงาน ให้ผู้เล่นเห็นว่าเลือกข้อไหน
         private void Select(DialogueOption option)
         {
-            dialogueUI.HideChoices();
+            phase = Phase.Confirming;
+            routine = StartCoroutine(ConfirmRoutine(option));
+        }
+
+        private IEnumerator ConfirmRoutine(DialogueOption option)
+        {
+            yield return new WaitForSecondsRealtime(confirmDelay);
+            routine = null;
+            Confirm(option);
+        }
+
+        private void Confirm(DialogueOption option)
+        {
+            dialogueUI.HideOptions();
             MessageBus<DialogueOptionSelected>.Publish(new DialogueOptionSelected(speaker.SpeakerId));
             option.OnSelected?.Invoke();
 
@@ -257,6 +298,14 @@ namespace ProjectCook.Dialogue
             {
                 ShowMenu();
             }
+        }
+
+        private void StopRoutine()
+        {
+            if (routine == null) return;
+
+            StopCoroutine(routine);
+            routine = null;
         }
 
         private void PublishBeat(DialogueBeat beat, DialogueShot shot = DialogueShot.Player) =>

@@ -35,8 +35,6 @@ namespace ProjectCook.Player
         private bool isCrouching;
         private readonly Collider[] ceilingHits = new Collider[8];
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance คืน null ไปแล้ว แต่ยังต้องถอน event ให้ครบ
-        private GameModeManager gameMode;
         private Vector3 velocity;
         private bool isControlActive = true;
 
@@ -79,24 +77,15 @@ namespace ProjectCook.Player
             }
         }
 
+        private void OnEnable() => GameModeManager.ModeChanged += HandleModeChanged;
+
+        private void OnDisable() => GameModeManager.ModeChanged -= HandleModeChanged;
+
+        // โหมดอาจถูกเปลี่ยนก่อนเราสมัครฟัง (เช่น กำลังโหลดพื้นที่แรก) ไม่งั้นจะเดินและตกได้ระหว่างโหลด
         private void Start()
         {
-            gameMode = GameModeManager.Instance;
-            if (gameMode != null)
-            {
-                gameMode.ModeChanged += HandleModeChanged;
-
-                // โหมดอาจถูกเปลี่ยนก่อนเราสมัครฟัง (เช่น กำลังโหลดพื้นที่แรก) ไม่งั้นจะเดินและตกได้ระหว่างโหลด
-                HandleModeChanged(gameMode.CurrentMode);
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (gameMode != null)
-            {
-                gameMode.ModeChanged -= HandleModeChanged;
-            }
+            GameModeManager gameMode = GameModeManager.Instance;
+            if (gameMode != null) HandleModeChanged(gameMode.CurrentMode);
         }
 
         // เดินได้เฉพาะตอนเดินสำรวจ เข้าโหมดอื่นแล้วหยุดทันทีและลุกขึ้นยืน

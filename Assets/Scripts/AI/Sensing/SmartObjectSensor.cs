@@ -6,7 +6,7 @@ namespace ProjectCook.AI
     // เห็นแล้วก็ยังพลาดได้ (ไม่ทันสังเกต) ตามความไม่สมบูรณ์ ความเชื่อเดิมจึงค้างอยู่ทั้งที่ความจริงเปลี่ยนแล้ว
     public class SmartObjectSensor : Sensor
     {
-        private const float SightRange = 10f;
+        public const float SightRange = 10f;
         private const float EyeHeight = 1.6f;
 
         // มองไปที่ระดับตาเหนือจุดใช้ของ ซึ่งเป็นที่โล่งเสมอ ตัวของเองจึงไม่บังสายตา
@@ -35,7 +35,7 @@ namespace ProjectCook.AI
         {
             bool targetLost = false;
             Vector3 eye = body.position + Vector3.up * EyeHeight;
-            foreach (SmartObject smartObject in SmartObjectRegistry.All)
+            foreach (SmartObject smartObject in SmartObject.All)
             {
                 Vector3 look = smartObject.UsePosition + Vector3.up * LookHeight;
                 if ((look - eye).sqrMagnitude > SightRange * SightRange || Physics.Linecast(eye, look, wallMask, QueryTriggerInteraction.Ignore)) continue;

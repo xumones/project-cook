@@ -5,19 +5,6 @@ namespace ProjectCook.Tests
 {
     public class AgentMemoryTests
     {
-        private class TestSensor : Sensor
-        {
-            public int Runs;
-
-            public TestSensor(float interval) : base(interval) { }
-
-            protected override bool Sense(float now)
-            {
-                Runs++;
-                return true;
-            }
-        }
-
         [Test]
         public void Belief_KeepsLastSeenValue_UntilObservedAgain()
         {
@@ -47,17 +34,6 @@ namespace ProjectCook.Tests
             Assert.IsTrue(memory.HasFailedRecently(sofa, 120f));
             Assert.IsFalse(memory.HasFailedRecently(sofa, 130f));
             Assert.IsFalse(memory.HasFailedRecently(new object(), 120f));
-        }
-
-        [Test]
-        public void Sensor_RunsOnItsInterval()
-        {
-            var sensor = new TestSensor(2f);
-
-            Assert.IsTrue(sensor.Update(0f));
-            Assert.IsFalse(sensor.Update(1f));
-            Assert.IsTrue(sensor.Update(2f));
-            Assert.AreEqual(2, sensor.Runs);
         }
     }
 }

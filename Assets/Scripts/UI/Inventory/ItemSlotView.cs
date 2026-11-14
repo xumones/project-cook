@@ -38,7 +38,7 @@ namespace ProjectCook.UI
 
         /// <summary>รับของที่ลากมาจากที่เก็บได้ไหม ตอนนี้มีแค่ช่องกระเป๋าที่รับกระเป๋าไปสวม</summary>
         public bool CanTake(ItemStorage from, InventoryItem item) =>
-            slot == EquipSlot.Bag && PlayerItemTransfer.CanWearFromStorage(from, item);
+            slot == EquipSlot.Bag && PlayerItemTransfer.Instance.CanWearFromStorage(from, item);
 
         public bool TryTake(ItemStorage from, InventoryItem item) =>
             slot == EquipSlot.Bag && PlayerItemTransfer.Instance.TryWearFromStorage(from, item);

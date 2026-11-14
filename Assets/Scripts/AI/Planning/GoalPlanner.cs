@@ -67,8 +67,10 @@ namespace ProjectCook.AI
                 plannerActions.Add(new PlannerAction(entry.Value.preconditions, entry.Value.effects, entry.Key.BaseCost));
             }
 
-            if (!GoapPlanner.TryPlan(CurrentState(), desired, plannerActions, planIndices)
-                || (target != null && !target.TryReserve(context.Owner)))
+            // สำเร็จอยู่แล้ว (เช่น ยืนที่จุดประจำ) ได้แผนว่างโดยไม่ต้องค้น ตอนยืนว่างจึงไม่ค้นแผนทุกรอบคิด
+            WorldState start = CurrentState();
+            bool planned = start.Satisfies(desired) ? NoStepsNeeded() : GoapPlanner.TryPlan(start, desired, plannerActions, planIndices);
+            if (!planned || (target != null && !target.TryReserve(context.Owner)))
             {
                 context.Target = previous;
                 return false;
@@ -77,6 +79,12 @@ namespace ProjectCook.AI
             if (previous != null && previous != target) previous.Release(context.Owner);
             plan.Clear();
             foreach (int index in planIndices) plan.Add(usable[index]);
+            return true;
+        }
+
+        private bool NoStepsNeeded()
+        {
+            planIndices.Clear();
             return true;
         }
 
@@ -99,7 +107,7 @@ namespace ProjectCook.AI
         {
             SmartObject best = null;
             float bestScore = 0f;
-            foreach (SmartObject smartObject in SmartObjectRegistry.All)
+            foreach (SmartObject smartObject in SmartObject.All)
             {
                 float promise = smartObject.Promise(meter);
                 if (promise <= 0f || smartObject.IsReservedByOther(context.Owner) || memory.HasFailedRecently(smartObject, now)) continue;

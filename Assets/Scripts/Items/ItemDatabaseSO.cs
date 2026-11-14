@@ -44,11 +44,11 @@ namespace ProjectCook.Items
 
                 if (string.IsNullOrEmpty(item.ItemId) || !ids.Add(item.ItemId))
                 {
-                    Debug.LogError($"[ItemDatabase] {item.name} รหัสว่างหรือซ้ำกับไอเทมอื่น ('{item.ItemId}') save จะหาชิ้นนี้ไม่เจอ", item);
+                    Debug.LogError($"[ItemDatabaseSO] {item.name} รหัสว่างหรือซ้ำกับไอเทมอื่น ('{item.ItemId}') save จะหาชิ้นนี้ไม่เจอ", item);
                 }
                 if (item.Prefab == null)
                 {
-                    Debug.LogWarning($"[ItemDatabase] {item.name} ไม่มี Prefab โหลด save หรือวางลงฉากจะสร้างชิ้นนี้ไม่ได้", item);
+                    Debug.LogWarning($"[ItemDatabaseSO] {item.name} ไม่มี Prefab โหลด save หรือวางลงฉากจะสร้างชิ้นนี้ไม่ได้", item);
                 }
                 items.Add(item);
             }

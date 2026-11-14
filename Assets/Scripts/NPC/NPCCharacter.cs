@@ -20,8 +20,8 @@ namespace ProjectCook.NPC
 
         public string SpeakerId => profile.NpcId;
         public LocalizedString DisplayName => profile.DisplayName;
+        public LocalizedString Title => profile.Title;
         public DialogueTextStyleSO TextStyle => profile.TextStyle;
-        public Sprite Portrait => profile.CharacterSprite;
 
         private void Awake()
         {
@@ -34,7 +34,7 @@ namespace ProjectCook.NPC
         {
             if (profile == null)
             {
-                Debug.LogWarning($"[NPC] {name} ยังไม่ได้ตั้ง Profile", this);
+                Debug.LogWarning($"[NPCCharacter] {name} ยังไม่ได้ตั้ง Profile", this);
                 return;
             }
 

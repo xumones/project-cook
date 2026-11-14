@@ -33,7 +33,6 @@ MonoBehaviour:
   burntMaterial: {fileID: 0}
   tintIntensity: 0.5
   burntColor: {r: 0.35, g: 0.3, b: 0.3, a: 1}
-  colorPropertyName: _Color
   rawSmoothness: 0
   cookedSmoothness: 0.85
   burntSmoothness: 0.2

@@ -27,7 +27,8 @@ namespace ProjectCook.Core
         public Ray AimRay { get; private set; }
 
         private RaycastHit hit;
-        private Camera cachedCamera;
+        private Camera aimCamera;
+        private bool originCameraSearched;
         private int queryMask;
 
         protected override void Awake()
@@ -61,7 +62,6 @@ namespace ProjectCook.Core
             }
 
             // เคอร์เซอร์ปลดล็อกอยู่ (เช่น สถานีจัดจาน) ให้เล็งตามเมาส์แทนกลางจอ
-            Camera aimCamera = origin.GetComponent<Camera>();
             AimRay = aimCamera != null && CursorManager.TryGetPointerPosition(out Vector2 pointer)
                 ? aimCamera.ScreenPointToRay(pointer)
                 : new Ray(origin.position, origin.forward);
@@ -70,15 +70,21 @@ namespace ProjectCook.Core
                 : null;
         }
 
+        // จำกล้องไว้ครั้งเดียว จุดเริ่มที่ไม่ใช่กล้องเล็งตามทิศของมันเสมอ ไม่ตามเมาส์
         private Transform GetAimOrigin()
         {
-            if (aimOrigin != null) return aimOrigin;
-
-            if (cachedCamera == null)
+            if (aimOrigin == null)
             {
-                cachedCamera = Camera.main;
+                if (aimCamera == null) aimCamera = Camera.main;
+                return aimCamera != null ? aimCamera.transform : null;
             }
-            return cachedCamera != null ? cachedCamera.transform : null;
+
+            if (!originCameraSearched)
+            {
+                aimCamera = aimOrigin.GetComponent<Camera>();
+                originCameraSearched = true;
+            }
+            return aimOrigin;
         }
 
         private void OnDrawGizmosSelected()

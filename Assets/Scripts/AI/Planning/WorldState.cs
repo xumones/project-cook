@@ -50,7 +50,7 @@ namespace ProjectCook.AI
             if (indices.TryGetValue(fact, out int index)) return index;
             if (indices.Count >= WorldState.MaxFacts)
             {
-                Debug.LogError($"[FactTable] ข้อเท็จจริงเกิน {WorldState.MaxFacts} ข้อ {fact.name} จะถูกมองข้าม");
+                Debug.LogError($"[FactTable] ข้อเท็จจริงเกิน {WorldState.MaxFacts} ข้อ {fact.name} จะถูกมองข้าม", fact);
                 return -1;
             }
 

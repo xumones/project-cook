@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEngine;
 using UnityEngine.Localization;
 
 namespace ProjectCook.Dialogue
@@ -12,10 +11,11 @@ namespace ProjectCook.Dialogue
 
         LocalizedString DisplayName { get; }
 
+        /// <summary>บรรทัดเล็กใต้ชื่อ เช่น ตำแหน่งหรือสังกัด ว่าง = ไม่แสดง</summary>
+        LocalizedString Title { get; }
+
         /// <summary>null = ใช้หน้าตาปกติของหน้าต่างคุย</summary>
         DialogueTextStyleSO TextStyle { get; }
-
-        Sprite Portrait { get; }
     }
 
     /// <summary>คู่สนทนาที่ DialogueRunner คุยด้วย ให้ระบบบทสนทนาไม่ต้องรู้จัก NPC โดยตรง</summary>

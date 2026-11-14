@@ -5,36 +5,36 @@ using ProjectCook.Stations;
 
 namespace ProjectCook.Cooking
 {
-    /// <summary>โมดูลรับอินพุตเพื่อเคลื่อนที่และเอียงกระทะบนเตาในโหมดทำอาหาร</summary>
+    /// <summary>เลื่อนและเอียงกระทะบนเตาด้วยปุ่มทิศทาง ระหว่างอยู่ที่สถานี ออกแล้วกระทะกลับที่เดิม</summary>
     [RequireComponent(typeof(Rigidbody))]
     public class PanController : MonoBehaviour, IStationModule
     {
         [Header("Movement Settings")]
-        [Tooltip("ความเร็วในการเคลื่อนที่สไลด์ของกระทะ")]
+        [Tooltip("ความเร็วเลื่อนกระทะ (เมตร/วินาที)")]
         [SerializeField] private float moveSpeed = 1.5f;
 
-        [Tooltip("ความนุ่มนวลในการตอบสนองของการเคลื่อนที่สไลด์")]
+        [Tooltip("กระทะตามตำแหน่งเป้าหมายเร็วแค่ไหน ยิ่งมากยิ่งไว")]
         [SerializeField] private float smoothSpeed = 15f;
 
-        [Tooltip("ขอบเขตการเคลื่อนที่สูงสุดจากจุดเริ่มต้นในแนว X และ Z (เมตร)")]
+        [Tooltip("เลื่อนได้ไกลสุดจากจุดเริ่มในแนว X และ Z (เมตร)")]
         [SerializeField] private Vector2 moveBounds = new Vector2(0.3f, 0.3f);
 
         [Header("Height Settings")]
-        [Tooltip("ระยะยกความสูงเริ่มต้นของกระทะเมื่อเริ่มใช้งาน (เมตร)")]
+        [Tooltip("ยกกระทะขึ้นเท่านี้ตอนเริ่มใช้ (เมตร)")]
         [SerializeField] private float startHeightOffset = 0.05f;
 
         [Header("Tilt Settings")]
-        [Tooltip("มุมเอียงสูงสุดของกระทะในแต่ละทิศทาง (องศา)")]
+        [Tooltip("มุมเอียงสูงสุดแต่ละทิศ (องศา)")]
         [SerializeField] private float maxTiltAngle = 12f;
 
-        [Tooltip("ความนุ่มนวลในการตอบสนองของการเอียงกระทะ")]
+        [Tooltip("กระทะเอียงตามเร็วแค่ไหน ยิ่งมากยิ่งไว")]
         [SerializeField] private float tiltSmoothSpeed = 12f;
 
-        [Tooltip("คืนค่ามุมเอียงเป็น 0 องศาเมื่อปล่อยปุ่ม WASD")]
+        [Tooltip("ปล่อยปุ่มแล้วกระทะกลับมาราบ")]
         [SerializeField] private bool autoCenterRotationOnRelease = true;
 
         [Header("Input Settings")]
-        [Tooltip("Action จาก New Input System สำหรับอ่านค่า Vector2 (WASD)")]
+        [Tooltip("ปุ่มทิศทาง (Vector2)")]
         [SerializeField] private InputActionReference moveAction;
 
         private Rigidbody panRigidbody;
@@ -93,7 +93,6 @@ namespace ProjectCook.Cooking
             }
         }
 
-        /// <summary>รีเซ็ตตำแหน่งและมุมเอียงของกระทะให้สไลด์และหมุนกลับสู่จุดเริ่มต้นบนเตาอย่างนุ่มนวล</summary>
         private void ResetPanPosition()
         {
             targetLocalPosition = initialLocalPosition;
@@ -116,7 +115,6 @@ namespace ProjectCook.Cooking
                     Vector3 forward = Vector3.ProjectOnPlane(refTrans.forward, Vector3.up).normalized;
                     Vector3 right = Vector3.ProjectOnPlane(refTrans.right, Vector3.up).normalized;
 
-                    // สไลด์ตำแหน่งแบบ Camera-Relative
                     Vector3 worldMoveDir = (forward * input.y) + (right * input.x);
 
                     Vector3 localMoveDir = transform.parent != null
@@ -126,7 +124,6 @@ namespace ProjectCook.Cooking
                     Vector3 moveDelta = localMoveDir * (moveSpeed * Time.deltaTime);
                     targetLocalPosition += moveDelta;
 
-                    // จำกัดขอบเขตการสไลด์ (Clamp)
                     targetLocalPosition.x = Mathf.Clamp(
                         targetLocalPosition.x,
                         initialLocalPosition.x - moveBounds.x,
@@ -139,7 +136,7 @@ namespace ProjectCook.Cooking
                         initialLocalPosition.z + moveBounds.y
                     );
 
-                    // เอียงกระทะแบบ Camera-Relative (Tilt: Pitch & Roll)
+                    // เอียงตามทิศที่กล้องมอง ดันไปทางไหน ขอบกระทะฝั่งนั้นต่ำลง
                     Quaternion tiltWorldRot = Quaternion.AngleAxis(input.y * maxTiltAngle, right) *
                                               Quaternion.AngleAxis(-input.x * maxTiltAngle, forward);
 
@@ -153,7 +150,6 @@ namespace ProjectCook.Cooking
                 }
                 else if (autoCenterRotationOnRelease)
                 {
-                    // ปล่อยปุ่ม WASD -> คืนค่าหมุนราบ 0 องศา
                     targetLocalRotation = initialLocalRotation;
                 }
             }
@@ -163,14 +159,12 @@ namespace ProjectCook.Cooking
         {
             if (isControllerActive)
             {
-                // เลื่อนตำแหน่งกระทะอย่างนุ่มนวลผ่านทางฟิสิกส์
                 Vector3 newLocalPos = Vector3.Lerp(
                     transform.localPosition,
                     targetLocalPosition,
                     Time.fixedDeltaTime * smoothSpeed
                 );
 
-                // หมุนเอียงองศากระทะอย่างนุ่มนวลผ่านทางฟิสิกส์
                 Quaternion newLocalRot = Quaternion.Slerp(
                     transform.localRotation,
                     targetLocalRotation,
@@ -181,7 +175,6 @@ namespace ProjectCook.Cooking
             }
             else if (isResetting)
             {
-                // สไลด์ตำแหน่งและหมุนคืนค่าตั้งต้นแบบนุ่มนวลเมื่อออกจากสถานี
                 Vector3 newLocalPos = Vector3.Lerp(
                     transform.localPosition,
                     initialLocalPosition,
@@ -207,7 +200,7 @@ namespace ProjectCook.Cooking
             }
         }
 
-        /// <summary>ใช้ MovePosition และ MoveRotation เพื่อย้ายกระทะผ่าน PhysX engine สำหรับ Kinematic Rigidbody</summary>
+        // ย้ายผ่าน MovePosition/MoveRotation ของที่วางบนกระทะจึงถูกพาไปด้วยตามฟิสิกส์ ไม่วาร์ปทะลุ
         private void ApplyPhysicsTransform(Vector3 localPos, Quaternion localRot)
         {
             Transform parentTrans = transform.parent;

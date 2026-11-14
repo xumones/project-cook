@@ -20,28 +20,17 @@ namespace ProjectCook.Player
 
         private ITurnable current;
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance คืน null ไปแล้ว แต่ยังต้องถอน event ให้ครบ
-        private GameModeManager gameMode;
-
         private void Awake()
         {
             if (movement == null) movement = GetComponent<PlayerMovement>();
         }
 
+        private void OnEnable() => GameModeManager.ModeChanged += HandleModeChanged;
+
         private void OnDisable()
         {
+            GameModeManager.ModeChanged -= HandleModeChanged;
             EndTurn();
-        }
-
-        private void Start()
-        {
-            gameMode = GameModeManager.Instance;
-            if (gameMode != null) gameMode.ModeChanged += HandleModeChanged;
-        }
-
-        private void OnDestroy()
-        {
-            if (gameMode != null) gameMode.ModeChanged -= HandleModeChanged;
         }
 
         // เข้า/ออกสถานีหรือเริ่มคุยระหว่างหมุนอยู่ ให้ปล่อยทันที

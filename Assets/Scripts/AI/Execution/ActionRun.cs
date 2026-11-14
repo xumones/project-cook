@@ -22,6 +22,9 @@ namespace ProjectCook.AI
         /// <summary>บอกสั้น ๆ ว่ากำลังทำอะไร เช่น "Walking to Sofa"</summary>
         public abstract string Describe();
 
+        /// <summary>ความคืบหน้าสำหรับหน้า debug null = ไม่มีให้บอก</summary>
+        public virtual string Progress() => null;
+
         /// <summary>หันตัวเข้าหาทิศเป้าหมายเฉพาะแนวนอน true = หันครบแล้ว</summary>
         protected static bool TurnToward(Transform body, Quaternion rotation, float deltaTime)
         {

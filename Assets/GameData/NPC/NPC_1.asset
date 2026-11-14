@@ -22,8 +22,16 @@ MonoBehaviour:
     m_FallbackState: 0
     m_WaitForCompletion: 0
     m_LocalVariables: []
-  textStyle: {fileID: 0}
-  characterSprite: {fileID: 0}
+  title:
+    m_TableReference:
+      m_TableCollectionName: GUID:67d75f3915da58d41a1d291f85b93990
+    m_TableEntryReference:
+      m_KeyId: 17853595232837632
+      m_Key: 
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  textStyle: {fileID: 11400000, guid: fb77661e832301641a6252a1948ee8fe, type: 2}
   greeting:
     variants:
     - m_TableReference:
@@ -60,6 +68,8 @@ MonoBehaviour:
       m_FallbackState: 0
       m_WaitForCompletion: 0
       m_LocalVariables: []
+  giftThanks:
+    variants: []
   orderOffer:
     variants:
     - m_TableReference:

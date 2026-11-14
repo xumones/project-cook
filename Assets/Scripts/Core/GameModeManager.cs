@@ -19,7 +19,9 @@ namespace ProjectCook.Core
         public GameMode CurrentMode => layers.Count > 0 ? layers[layers.Count - 1].Mode : GameMode.Exploring;
 
         /// <summary>มีการเข้าหรือออกโหมดชั้นใดก็ได้ ส่งโหมดบนสุดมาให้</summary>
-        public event Action<GameMode> ModeChanged;
+        // static: ผู้ฟังสมัครใน OnEnable ถอนใน OnDisable ได้เลยโดยไม่ต้องจำ Instance (ตอนปิดเกม Instance เป็น null ก่อน)
+        // ประกาศได้จากคลาสนี้เท่านั้น จึงไม่มีใครปลอมการเปลี่ยนโหมดได้ ค่าปัจจุบันอ่านจาก Instance.CurrentMode
+        public static event Action<GameMode> ModeChanged;
 
         /// <summary>มีโหมดนี้อยู่ชั้นใดชั้นหนึ่งไหม เช่น เปิดกระเป๋าทับสถานี สถานียังนับว่าอยู่</summary>
         public bool Contains(GameMode mode)

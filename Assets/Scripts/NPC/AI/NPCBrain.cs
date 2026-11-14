@@ -20,9 +20,6 @@ namespace ProjectCook.NPC
         private AgentBrain brain;
         private bool inDialogue;
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance อาจคืน null ก่อน OnDestroy
-        private GameModeManager gameMode;
-
         public bool IsCraving => brain.IsWanting;
 
         private void Awake()
@@ -35,24 +32,15 @@ namespace ProjectCook.NPC
         {
             MessageBus<DialogueStarted>.Subscribe(HandleDialogueStarted);
             MessageBus<QuestCompleted>.Subscribe(HandleQuestCompleted);
+            GameModeManager.ModeChanged += HandleModeChanged;
         }
 
         private void OnDisable()
         {
             MessageBus<DialogueStarted>.Unsubscribe(HandleDialogueStarted);
             MessageBus<QuestCompleted>.Unsubscribe(HandleQuestCompleted);
+            GameModeManager.ModeChanged -= HandleModeChanged;
             inDialogue = false;
-        }
-
-        private void Start()
-        {
-            gameMode = GameModeManager.Instance;
-            if (gameMode != null) gameMode.ModeChanged += HandleModeChanged;
-        }
-
-        private void OnDestroy()
-        {
-            if (gameMode != null) gameMode.ModeChanged -= HandleModeChanged;
         }
 
         private void HandleDialogueStarted(DialogueStarted message)

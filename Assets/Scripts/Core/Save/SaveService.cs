@@ -92,7 +92,7 @@ namespace ProjectCook.Core
 
         private void Update()
         {
-            if (Debug.isDebugBuild && toggleAction != null && toggleAction.action.WasPressedThisFrame()) ToggleDevSave();
+            if (Debug.isDebugBuild && toggleAction.WasPressedThisFrame()) ToggleDevSave();
 
             if (IsEnabled && CanSaveHere && Time.unscaledTime >= nextAutosave) Save();
         }

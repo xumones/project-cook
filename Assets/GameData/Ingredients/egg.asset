@@ -28,11 +28,11 @@ MonoBehaviour:
   isTwoSidedCooking: 0
   cookTime: 40
   burnTime: 60
+  servedState: 2
   cookingMaterial: {fileID: 2100000, guid: cbbdad0401e39954cb201410b1e6c786, type: 2}
   burntMaterial: {fileID: 0}
   tintIntensity: 0.7
   burntColor: {r: 0.60784316, g: 0.44705883, b: 0.28235295, a: 1}
-  colorPropertyName: _Color
   rawSmoothness: 0.59
   cookedSmoothness: 0.39
   burntSmoothness: 0.05

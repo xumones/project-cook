@@ -38,19 +38,5 @@ namespace ProjectCook.Tests
             Assert.IsFalse(roller.RollLapse(50f, 1f, 30f));
             Assert.IsTrue(roller.RollLapse(50f, 1f, 60f));
         }
-
-        [Test]
-        public void SameSeed_GivesSameRolls()
-        {
-            var settings = new ImperfectionSettings { baseValue = 0.5f, missCooldownSeconds = 0f };
-            var a = new ImperfectionRoller(settings, 42);
-            var b = new ImperfectionRoller(settings, 42);
-
-            for (int i = 0; i < 20; i++)
-            {
-                Assert.AreEqual(a.RollMiss(50f, i), b.RollMiss(50f, i));
-                Assert.AreEqual(a.Pick(5), b.Pick(5));
-            }
-        }
     }
 }

@@ -4,33 +4,33 @@ using UnityEngine;
 
 namespace ProjectCook.Cooking
 {
-    /// <summary>สคริปต์ควบคุมระบบเสียงประจำสถานีทำอาหารและภาชนะ (Container Audio Controller System)</summary>
+    /// <summary>เสียงของภาชนะ: เสียงของตกลงมา เสียงสุก และเสียงซู่ซ่าระหว่างทอด</summary>
     [DisallowMultipleComponent]
     public class ContainerAudioController : MonoBehaviour
     {
         [Header("Target Container")]
-        [Tooltip("สคริปต์ FoodContainer อ้างอิง (หากไม่ใส่จะค้นหาบน GameObject นี้หรือ Parent/Child อัตโนมัติ)")]
+        [Tooltip("เว้นว่าง = หาบน GameObject นี้ หรือ parent/child")]
         [SerializeField] private FoodContainer foodContainer;
 
         [Header("Audio References")]
-        [Tooltip("AudioSource แยกต่างหากสำหรับเสียง One-Shot (ตกกระทะ/สุก) เพื่อไม่ให้ไปแย่ง Pitch กับเสียงซู่ซ่าที่กำลังลูปอยู่ (หากไม่ระบุจะสร้างให้อัตโนมัติ)")]
+        [Tooltip("สำหรับเสียงครั้งเดียว (ตก/สุก) แยกจากเสียงซู่ซ่าที่วนอยู่ จะได้ไม่แย่ง pitch กัน เว้นว่าง = สร้างให้")]
         [SerializeField] private AudioSource sfxAudioSource;
 
         [Header("Fade Settings")]
-        [Tooltip("ความเร็วในการเพิ่มระดับเสียงเมื่อเริ่มทอด/ต้ม (Fade-In Speed)")]
+        [Tooltip("เสียงดังขึ้นเร็วแค่ไหนตอนเริ่มทอด")]
         [Range(0.1f, 5.0f)]
         [SerializeField] private float fadeInSpeed = 1.0f;
 
-        [Tooltip("ความเร็วในการหรี่ระดับเสียงลงเมื่อหยุดทอด/ต้ม (Fade-Out Speed)")]
+        [Tooltip("เสียงเบาลงเร็วแค่ไหนตอนหยุดทอด")]
         [Range(0.1f, 5.0f)]
         [SerializeField] private float fadeOutSpeed = 1.0f;
 
         [Header("Optimization Settings")]
-        [Tooltip("ระยะห่างเวลาการสแกนเช็กสถานะวัตถุดิบและฟิสิกส์สำหรับระบบเสียง (วินาที) เช่น 0.1 วินาที = 10 Hz")]
+        [Tooltip("เช็คว่ามีอะไรทอดอยู่ทุกกี่วินาที (เช็คแต่ละครั้งยิง Raycast)")]
         [Range(0.05f, 0.5f)]
         [SerializeField] private float checkInterval = 0.5f;
 
-        [Tooltip("จำนวนเสียงซู่ซ่าสูงสุดที่เล่นพร้อมกันได้ในเวลาเดียวกัน หากมีวัตถุดิบที่ให้เสียงต่างกันมากกว่านี้ จะเลือกเล่นเฉพาะกลุ่มที่มีจำนวนชิ้นเยอะที่สุด (ดังที่สุด) เรียงลงมาตามจำนวนนี้ ที่เหลือจะไม่เล่น")]
+        [Tooltip("เสียงซู่ซ่าต่างชนิดเล่นพร้อมกันได้สูงสุดกี่เสียง เลือกชนิดที่มีหลายชิ้นที่สุดก่อน")]
         [Range(1, 4)]
         [SerializeField] private int maxConcurrentVoices = 3;
 
@@ -68,7 +68,7 @@ namespace ProjectCook.Cooking
             InitAudioSources();
         }
 
-        /// <summary>ค้นหา ตรวจสอบ และสร้าง AudioSource ทั้งหมดให้อัตโนมัติหากยังไม่มี</summary>
+        /// <summary>สร้าง AudioSource ที่ยังไม่มี</summary>
         private void InitAudioSources()
         {
             if (sfxAudioSource == null)
@@ -127,7 +127,7 @@ namespace ProjectCook.Cooking
         private void HandleIngredientDropped(IngredientDataSO data)
         {
             PlayDropSFX(data);
-            // บังคับเช็กสถานะเสียงทันทีเมื่อมีวัตถุดิบตกลงในกระทะ ไม่ต้องรอจังหวะ Throttling
+            // ของเพิ่งตกลงมา เช็คทันทีไม่ต้องรอรอบ
             checkTimer = checkInterval;
         }
 
@@ -159,7 +159,7 @@ namespace ProjectCook.Cooking
         {
             if (foodContainer == null || voices == null) return;
 
-            // 1. Throttled State Check: เช็กจำนวนวัตถุดิบและ Physics Raycast ทุกๆ checkInterval
+            // เช็คการทอดเป็นรอบเพราะต้องยิง Raycast ส่วนความดังไล่ทุกเฟรมให้นุ่ม
             checkTimer += Time.deltaTime;
             if (checkTimer >= checkInterval)
             {
@@ -167,7 +167,6 @@ namespace ProjectCook.Cooking
                 EvaluateCookingAudioState();
             }
 
-            // 2. Direct Frame Interpolation (Zero-GC): ปรับระดับเสียงแบบนุ่มนวลทุกเฟรมโดยไม่สร้าง Coroutine
             UpdateVolumeInterpolation();
         }
 
@@ -186,7 +185,6 @@ namespace ProjectCook.Cooking
                     if (ingredient == null || !ingredient.gameObject.activeInHierarchy || ingredient.IsBurnt) continue;
 
                     var data = ingredient.Data;
-                    // นับเฉพาะชิ้นที่มีเสียงซู่ซ่าให้เล่นจริง วัตถุดิบที่ยังไม่ได้ตั้งค่า SizzleSFX จะไม่ถูกนับ
                     if (data == null || data.SizzleSFX == null) continue;
 
                     if (!foodContainer.IsReceivingHeat(entry)) continue;
@@ -195,17 +193,17 @@ namespace ProjectCook.Cooking
                 }
             }
 
-            // เรียงคลิปตามจำนวนชิ้นที่ใช้เสียงเดียวกัน (มาก -> น้อย) แล้วเลือกมาเล่นพร้อมกันได้สูงสุด maxConcurrentVoices คลิป ที่เหลือไม่เล่น
+            // เล่นเฉพาะชนิดที่มีหลายชิ้นที่สุด ไม่เกินจำนวน voice
             groups.Sort(DescendingByCount);
             int selectedCount = Mathf.Min(groups.Count, voices.Length);
 
-            // เสียงซู่ซ่าหลายชนิดพร้อมกันจะรวมกันดังเกินไป จึงลดความดังต่อเสียงลงตามจำนวนเสียงที่ active พร้อมกัน แล้วคูณความร้อนของภาชนะ
+            // หลายเสียงพร้อมกันดังรวมกันเกิน จึงหารด้วยรากของจำนวนเสียง แล้วคูณความร้อน
             float loudnessScale = (selectedCount > 1 ? 1f / Mathf.Sqrt(selectedCount) : 1f) * heat;
 
             Array.Clear(voiceMatchedBuffer, 0, voiceMatchedBuffer.Length);
             Array.Clear(selectedConsumedBuffer, 0, selectedConsumedBuffer.Length);
 
-            // Pass 1: voice ที่กำลังเล่น clip ซึ่งยังติด top-N อยู่ ให้เล่นต่อเนื่อง ไม่ตัดจบกลางคัน
+            // voice ที่เล่นชนิดที่ยังถูกเลือกอยู่ เล่นต่อไม่ตัดกลางคัน
             for (int v = 0; v < voices.Length; v++)
             {
                 var voice = voices[v];
@@ -235,8 +233,7 @@ namespace ProjectCook.Cooking
                 }
             }
 
-            // Pass 2: clip ที่เพิ่งติด top-N แต่ยังไม่มีเสียงเล่น ให้ยึด voice ที่ไม่ถูกจับคู่ใน Pass 1
-            // (voice เหล่านี้คือตัวที่ว่างอยู่ หรือกำลังเฟดออกเพราะ clip เดิมหลุด top-N ไปแล้ว)
+            // ชนิดที่เพิ่งถูกเลือกได้ voice ที่เหลือ (ว่างอยู่ หรือกำลังเฟดออกเพราะชนิดเดิมหลุดไปแล้ว)
             int nextSelIdx = 0;
             for (int v = 0; v < voices.Length; v++)
             {
@@ -288,8 +285,7 @@ namespace ProjectCook.Cooking
                 var source = voice.Source;
                 float currentVol = source.volume;
 
-                // ยิง Play() ได้ก็ต่อเมื่อมีคลิปจริงเท่านั้น (source.clip == null ทำให้ isPlaying ไม่มีวันเป็น true
-                // ถ้าไม่กันไว้ เงื่อนไขนี้จะเป็นจริงทุกเฟรมและเรียก Play() รัวๆ ไม่มีวันหยุด)
+                // ต้องมีคลิปก่อน ไม่งั้น isPlaying เป็น false ตลอด แล้ว Play() ถูกเรียกทุกเฟรม
                 if (voice.TargetVolume > 0.001f && source.clip != null && !source.isPlaying)
                 {
                     source.volume = 0f;
@@ -304,7 +300,7 @@ namespace ProjectCook.Cooking
 
                 if (voice.TargetVolume <= 0.001f && source.volume <= 0.001f && source.isPlaying)
                 {
-                    // ไม่ล้าง clip ที่นี่ เพราะถ้าสถานะกะพริบ (เช่นคีบวัตถุดิบขึ้น-ลง) จะเกิดการโหลด/ปล่อยคลิปรัวๆ โดยไม่จำเป็น
+                    // ไม่ล้าง clip เผื่อสถานะสลับไปมา (คีบขึ้นลง) จะได้ไม่โหลดคลิปซ้ำ
                     source.Pause();
                 }
             }

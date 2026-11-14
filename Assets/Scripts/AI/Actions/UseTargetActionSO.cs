@@ -39,6 +39,8 @@ namespace ProjectCook.AI
             }
 
             public override string Describe() => "Using " + (target != null ? target.Label : "?");
+
+            public override string Progress() => $"{elapsed:0} / {duration:0} s";
         }
     }
 }

@@ -32,19 +32,21 @@ namespace ProjectCook.NPC.Capabilities
 
         public override void BuildOptions(List<DialogueOption> options)
         {
-            options.Add(new DialogueOption { Label = giveLabel, EndsDialogue = true, OnSelected = () => box.Open(Receive, ResumeTalking) });
+            options.Add(new DialogueOption { Label = giveLabel, Kind = DialogueOptionKind.Give, EndsDialogue = true, OnSelected = () => box.Open(Receive, ResumeTalking) });
         }
 
         private void Receive(List<ItemInstance> items)
         {
             var dishes = new List<IReadOnlyList<IngredientSnapshot>>();
             var food = new List<ItemInstance>();
+            PlayerItemTransfer transfer = PlayerItemTransfer.Instance;
             foreach (ItemInstance item in items)
             {
                 // ภาชนะเป็นของผู้เล่นเสมอ NPC รับไปแค่ของข้างใน
                 if (!ServingFoodContainer.TryTakeContents(item, food)) continue;
 
-                PlayerItemTransfer.Instance.GiveBack(item);
+                if (transfer != null) transfer.GiveBack(item);
+                else Debug.LogError($"[NPCHandover] ไม่พบ PlayerItemTransfer คืน {item.Definition.ItemId} ให้ผู้เล่นไม่ได้และหายไป", this);
                 if (food.Count > 0) dishes.Add(Snapshots(food));
             }
 

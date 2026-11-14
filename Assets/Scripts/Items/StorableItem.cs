@@ -8,8 +8,6 @@ namespace ProjectCook.Items
     [RequireComponent(typeof(Item))]
     public class StorableItem : MonoBehaviour, IAimHintProvider
     {
-        public Item Item => GetComponent<Item>();
-
         public AimHint GetAimHint() => AimHint.PickUp;
     }
 }

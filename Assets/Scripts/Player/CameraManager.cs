@@ -28,9 +28,6 @@ namespace ProjectCook.Player
         [FormerlySerializedAs("dialogueTiltMax")]
         [SerializeField] private float limitedTiltMax = 40f;
 
-        // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance คืน null ไปแล้ว แต่ยังต้องถอน event ให้ครบ
-        private GameModeManager gameMode;
-
         // ของในมือยังลอยอยู่ที่ Hand Anchor ระหว่างอยู่สถานี จึงซ่อนทั้ง layer HeldItem จากกล้องหลักแทน
         private int heldItemLayer = -1;
 
@@ -76,7 +73,16 @@ namespace ProjectCook.Player
             modeHandlers[GameMode.Station] = stationHandler;
             modeHandlers[GameMode.Dialogue] = new LimitedLookHandler(playerCamera, limitedPanRange, limitedTiltMin, limitedTiltMax);
             modeHandlers[GameMode.Cutscene] = new LimitedLookHandler(playerCamera, limitedPanRange, limitedTiltMin, limitedTiltMax);
+            heldItemLayer = LayerMask.NameToLayer(GameLayers.HeldItem);
         }
+
+        // ตัวซ้ำที่กำลังถูกทำลายไม่ต้องฟัง
+        private void OnEnable()
+        {
+            if (Instance == this) GameModeManager.ModeChanged += HandleModeChanged;
+        }
+
+        private void OnDisable() => GameModeManager.ModeChanged -= HandleModeChanged;
 
         private void Start()
         {
@@ -84,14 +90,6 @@ namespace ProjectCook.Player
             {
                 playerCamera.Priority = activePriority;
             }
-
-            gameMode = GameModeManager.Instance;
-            if (gameMode != null)
-            {
-                gameMode.ModeChanged += HandleModeChanged;
-            }
-
-            heldItemLayer = LayerMask.NameToLayer(GameLayers.HeldItem);
         }
 
         private void SetHeldItemVisible(bool visible)
@@ -101,16 +99,6 @@ namespace ProjectCook.Player
 
             int bit = 1 << heldItemLayer;
             cam.cullingMask = visible ? cam.cullingMask | bit : cam.cullingMask & ~bit;
-        }
-
-        protected override void OnDestroy()
-        {
-            if (gameMode != null)
-            {
-                gameMode.ModeChanged -= HandleModeChanged;
-            }
-
-            base.OnDestroy();
         }
 
         /// <summary>ขอหยุด mouse look ของกล้องที่ใช้งานอยู่ชั่วคราว ต้องเรียก ReleaseLookLock คู่กันเสมอ</summary>
@@ -146,6 +134,9 @@ namespace ProjectCook.Player
 
         private void HandleModeChanged(GameMode mode)
         {
+            GameModeManager gameMode = GameModeManager.Instance;
+            if (gameMode == null) return;
+
             // ปลดล็อกก่อนให้ handler ตั้งสถานะ mouse look ใหม่ แล้วค่อยล็อกกล้องตัวที่ใช้อยู่ตอนนี้อีกที
             UnlockLook();
 

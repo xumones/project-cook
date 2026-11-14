@@ -17,6 +17,8 @@ namespace ProjectCook.AI
     // ตัวละครไม่ต้องรู้ว่าของคืออะไร รู้แค่ที่ประกาศ ของใหม่จึงใช้ได้ทันทีโดยไม่แก้โค้ด AI
     public class SmartObject : MonoBehaviour
     {
+        private static readonly List<SmartObject> all = new List<SmartObject>();
+
         [Tooltip("ชื่อที่แสดงในหน้า debug ว่าง = ชื่อ GameObject")]
         [SerializeField] private string label;
 
@@ -32,6 +34,9 @@ namespace ProjectCook.AI
         private IOccupancy occupancy;
         private bool occupancySearched;
         private object reservedBy;
+
+        /// <summary>SmartObject ทุกตัวที่ใช้ได้ตอนนี้ ตัวที่ฉากถูกซ่อนหรือถูกปิดจะหลุดออกไปเอง</summary>
+        public static IReadOnlyList<SmartObject> All => all;
 
         private Transform Spot => useSpot != null ? useSpot : transform;
 
@@ -55,11 +60,14 @@ namespace ProjectCook.AI
             }
         }
 
-        private void OnEnable() => SmartObjectRegistry.Register(this);
+        private void OnEnable()
+        {
+            if (!all.Contains(this)) all.Add(this);
+        }
 
         private void OnDisable()
         {
-            SmartObjectRegistry.Unregister(this);
+            all.Remove(this);
             reservedBy = null;
         }
 

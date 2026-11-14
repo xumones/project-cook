@@ -12,11 +12,12 @@ namespace ProjectCook.Cooking
 
         private struct ContactSample
         {
-            public int Frame;
+            public float StepTime;
             public float Fraction;
         }
 
-        // ทั้งการทอดและเสียงถามค่านี้ในเฟรมเดียวกัน จึงยิง Raycast ครั้งเดียวต่อวัตถุดิบต่อเฟรม
+        // ยิง Raycast ครั้งเดียวต่อวัตถุดิบต่อรอบฟิสิกส์ ตำแหน่งเปลี่ยนเฉพาะตอนฟิสิกส์ทำงาน
+        // เสียงที่ถามใน Update จึงได้ผลของรอบล่าสุด ส่วนเฟรมที่ฟิสิกส์ทำงานหลายรอบได้ค่าใหม่ทุกรอบ
         private readonly Dictionary<IngredientInstance, ContactSample> contactCache = new Dictionary<IngredientInstance, ContactSample>();
 
         protected override void ApplyHeat(ContainedIngredient entry)
@@ -48,7 +49,7 @@ namespace ProjectCook.Cooking
             IngredientInstance ingredient = entry.Ingredient;
             if (ingredient == null) return 0f;
 
-            if (contactCache.TryGetValue(ingredient, out ContactSample sample) && sample.Frame == Time.frameCount)
+            if (contactCache.TryGetValue(ingredient, out ContactSample sample) && sample.StepTime == Time.fixedTime)
             {
                 return sample.Fraction;
             }
@@ -61,7 +62,7 @@ namespace ProjectCook.Cooking
 
             int totalBodies = ingredient.Bodies.Count;
             float fraction = totalBodies > 0 ? (float)touching / totalBodies : 0f;
-            contactCache[ingredient] = new ContactSample { Frame = Time.frameCount, Fraction = fraction };
+            contactCache[ingredient] = new ContactSample { StepTime = Time.fixedTime, Fraction = fraction };
             return fraction;
         }
 

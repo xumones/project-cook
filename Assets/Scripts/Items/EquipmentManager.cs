@@ -107,7 +107,7 @@ namespace ProjectCook.Items
         {
             if (TryGetFreeHand(out HandSide side)) return TryEquip(equippable, side);
 
-            Debug.Log($"[EquipmentManager] มือไม่ว่างทั้งสองข้าง ยก {(equippable != null ? equippable.name : "ไอเทม")} ไม่ได้");
+            DevLog.Refused(this, $"ยก {(equippable != null ? equippable.name : "ไอเทม")}", "มือไม่ว่างทั้งสองข้าง");
             return false;
         }
 
@@ -118,13 +118,13 @@ namespace ProjectCook.Items
 
             if (!equippable.CanBePickedUp(out string reason))
             {
-                Debug.Log($"[EquipmentManager] ยก {equippable.name} ไม่ได้: {reason}");
+                DevLog.Refused(this, $"ยก {equippable.name}", reason);
                 return false;
             }
 
             if (GetHeld(side) != null)
             {
-                Debug.Log($"[EquipmentManager] มือ {side} ไม่ว่าง ยก {equippable.name} ไม่ได้");
+                DevLog.Refused(this, $"ยก {equippable.name}", $"มือ {side} ไม่ว่าง");
                 return false;
             }
 

@@ -69,14 +69,14 @@ namespace ProjectCook.NPC.Capabilities
                 IQuestDefinition next = NextRequest(log);
                 if (next != null)
                 {
-                    var ask = new DialogueOption { Label = askLabel, Shot = DialogueShot.CloseUp };
+                    var ask = new DialogueOption { Label = askLabel, Kind = DialogueOptionKind.Quest, Shot = DialogueShot.CloseUp };
                     ask.OnSelected = () => ask.Response = Accept(log, next);
                     options.Add(ask);
                 }
             }
             else
             {
-                options.Add(new DialogueOption { Label = reminderLabel, Response = given.Definition.ReminderText });
+                options.Add(new DialogueOption { Label = reminderLabel, Kind = DialogueOptionKind.Quest, Response = given.Definition.ReminderText });
             }
         }
 
@@ -98,8 +98,15 @@ namespace ProjectCook.NPC.Capabilities
         // รับเควสได้เมื่อใส่โน้ตลงกระเป๋าได้เท่านั้น
         private LocalizedString Accept(QuestLog log, IQuestDefinition request)
         {
+            PlayerInventory inventory = PlayerInventory.Instance;
+            if (inventory == null)
+            {
+                Debug.LogError("[NPCQuestGiver] ไม่พบ PlayerInventory รับเควสไม่ได้", this);
+                return null;
+            }
+
             var quest = new ActiveQuest(request, NpcId, Npc.Profile.DisplayName);
-            if (!PlayerInventory.Instance.Storage.TryAdd(new InventoryItem(QuestNote.Create(noteDefinition, quest)))) return bagFullText;
+            if (!inventory.Storage.TryAdd(new InventoryItem(QuestNote.Create(noteDefinition, quest)))) return bagFullText;
 
             log.Begin(quest);
             return request.OfferText;

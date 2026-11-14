@@ -150,6 +150,7 @@ Packages/packages-lock.json linguist-generated
 
 # Fonts
 *.otf                   lfs
+*.ttc                   lfs
 *.ttf                   lfs
 
 # Executable/Installer
