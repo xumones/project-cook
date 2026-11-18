@@ -1,7 +1,5 @@
 using UnityEngine;
 using ProjectCook.AI;
-using ProjectCook.Core;
-using ProjectCook.Dialogue;
 
 namespace ProjectCook.NPC
 {
@@ -31,14 +29,14 @@ namespace ProjectCook.NPC
 
         private void OnEnable()
         {
-            MessageBus<DialogueStarted>.Subscribe(HandleStarted);
-            GameModeManager.ModeChanged += HandleModeChanged;
+            character.ConversationStarted += HandleStarted;
+            character.ConversationEnded += HandleEnded;
         }
 
         private void OnDisable()
         {
-            MessageBus<DialogueStarted>.Unsubscribe(HandleStarted);
-            GameModeManager.ModeChanged -= HandleModeChanged;
+            character.ConversationStarted -= HandleStarted;
+            character.ConversationEnded -= HandleEnded;
         }
 
         private void Update()
@@ -55,9 +53,9 @@ namespace ProjectCook.NPC
             turning = transform.rotation != targetRotation;
         }
 
-        private void HandleStarted(DialogueStarted message)
+        private void HandleStarted()
         {
-            if (message.SpeakerId != character.SpeakerId || Camera.main == null) return;
+            if (Camera.main == null) return;
 
             // หันเฉพาะแนวนอน ตัว NPC ไม่เอียงตามความสูงของกล้อง
             Vector3 toPlayer = Camera.main.transform.position - transform.position;
@@ -70,9 +68,9 @@ namespace ProjectCook.NPC
             turning = true;
         }
 
-        private void HandleModeChanged(GameMode mode)
+        private void HandleEnded()
         {
-            if (!facingPlayer || mode != GameMode.Exploring) return;
+            if (!facingPlayer) return;
 
             facingPlayer = false;
             targetRotation = restRotation;

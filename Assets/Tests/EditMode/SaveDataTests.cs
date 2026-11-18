@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using ProjectCook.Core;
 using ProjectCook.Inventory;
 using ProjectCook.Items;
 
@@ -41,6 +43,39 @@ namespace ProjectCook.Tests
             Assert.AreEqual(1, restored[0].Items.Count);
             Assert.AreEqual(new Vector2Int(2, 1), restored[0].Items[0].Position);
             Assert.IsTrue(restored[0].Items[0].IsRotated);
+        }
+
+        [Test]
+        public void SaveFile_RoundTrip_KeepsEverySection()
+        {
+            var written = new Dictionary<string, string> { ["wallet"] = "{\"money\":5}", ["quests"] = "" };
+
+            string json = SaveFileFormat.Write(1, written);
+
+            Assert.IsTrue(SaveFileFormat.TryRead(json, 1, out Dictionary<string, string> read, out _));
+            CollectionAssert.AreEquivalent(written, read);
+        }
+
+        [Test]
+        public void SaveFile_BrokenJson_IsRejectedWithReason()
+        {
+            Assert.IsFalse(SaveFileFormat.TryRead("{\"version\":1,\"sections\":[", 1, out _, out string problem));
+            Assert.IsNotEmpty(problem);
+        }
+
+        [Test]
+        public void SaveFile_EmptyText_IsRejected()
+        {
+            Assert.IsFalse(SaveFileFormat.TryRead(string.Empty, 1, out _, out _));
+        }
+
+        [Test]
+        public void SaveFile_OtherVersion_IsRejected()
+        {
+            string json = SaveFileFormat.Write(2, new Dictionary<string, string> { ["wallet"] = "{}" });
+
+            Assert.IsFalse(SaveFileFormat.TryRead(json, 1, out _, out string problem));
+            StringAssert.Contains("2", problem);
         }
     }
 }

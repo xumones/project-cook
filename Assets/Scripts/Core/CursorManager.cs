@@ -15,6 +15,9 @@ namespace ProjectCook.Core
         // ระบบที่ขอซ่อนเคอร์เซอร์ชั่วคราว (เช่น คลิกขวาลากหมุนกล้อง) มีผลเหนือคำขอปลดล็อก
         private readonly HashSet<Object> hideRequesters = new HashSet<Object>();
 
+        // Unity ถือว่าวัตถุที่ถูกทำลายแล้วเท่ากับ null
+        private static readonly System.Predicate<Object> IsDestroyed = requester => requester == null;
+
         // ตำแหน่งเคอร์เซอร์ก่อนถูกซ่อน เพื่อคืนกลับที่เดิมตอนโผล่
         private Vector2 positionBeforeHide;
         private bool restorePositionOnShow;
@@ -106,12 +109,31 @@ namespace ProjectCook.Core
             ApplyState();
         }
 
+        // ผู้ขอที่ถูกทำลายโดยไม่ได้คืนสิทธิ์ (เช่น อยู่ในฉากที่ถูกปลด) ทำให้เคอร์เซอร์ค้างปลดล็อก จึงเช็คทุกเฟรม
+        private void LateUpdate()
+        {
+            if (HasDestroyed(unlockRequesters) || HasDestroyed(hideRequesters)) ApplyState();
+        }
+
+        private void RemoveDestroyedRequesters()
+        {
+            unlockRequesters.RemoveWhere(IsDestroyed);
+            hideRequesters.RemoveWhere(IsDestroyed);
+        }
+
+        private static bool HasDestroyed(HashSet<Object> requesters)
+        {
+            foreach (Object requester in requesters)
+            {
+                if (requester == null) return true;
+            }
+            return false;
+        }
+
         /// <summary>บังคับใช้สถานะเคอร์เซอร์ตามจำนวนผู้ขอปลดล็อกที่เหลืออยู่จริง</summary>
         private void ApplyState()
         {
-            // ล้างผู้ขอที่ถูกทำลายไปแล้วออกก่อน (กันเคอร์เซอร์ค้างปลดล็อกเมื่อ Scene เปลี่ยนหรือ Object ถูก Destroy)
-            unlockRequesters.RemoveWhere(requester => requester == null);
-            hideRequesters.RemoveWhere(requester => requester == null);
+            RemoveDestroyedRequesters();
 
             bool visible = unlockRequesters.Count > 0 && hideRequesters.Count == 0;
             Mouse mouse = Mouse.current;

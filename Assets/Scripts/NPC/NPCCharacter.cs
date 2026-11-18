@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -13,6 +14,14 @@ namespace ProjectCook.NPC
 
         private NPCCapability[] capabilities;
 
+        /// <summary>ผู้เล่นเริ่มคุยกับ NPC ตัวนี้ (รวมตอนบทสนทนาเปิดกลับมาหลังร้านค้าหรือกล่องให้ของ)</summary>
+        public event Action ConversationStarted;
+
+        /// <summary>ผู้เล่นกลับไปเดินสำรวจหลังคุยกับ NPC ตัวนี้ สิ่งที่เปิดต่อจากบทสนทนา (ร้านค้า กล่องให้ของ) ยังนับว่าคุยอยู่</summary>
+        public event Action ConversationEnded;
+
+        public bool InConversation { get; private set; }
+
         public NPCProfileSO Profile => profile;
 
         /// <summary>ตัวสุ่มประโยคของ NPC ตัวนี้ ความสามารถทุกตัวใช้ร่วมกัน</summary>
@@ -26,6 +35,35 @@ namespace ProjectCook.NPC
         private void Awake()
         {
             capabilities = GetComponents<NPCCapability>();
+        }
+
+        private void OnEnable()
+        {
+            MessageBus<DialogueStarted>.Subscribe(HandleDialogueStarted);
+            GameModeManager.ModeChanged += HandleModeChanged;
+        }
+
+        private void OnDisable()
+        {
+            MessageBus<DialogueStarted>.Unsubscribe(HandleDialogueStarted);
+            GameModeManager.ModeChanged -= HandleModeChanged;
+            InConversation = false;
+        }
+
+        private void HandleDialogueStarted(DialogueStarted message)
+        {
+            if (profile == null || message.SpeakerId != SpeakerId) return;
+
+            InConversation = true;
+            ConversationStarted?.Invoke();
+        }
+
+        private void HandleModeChanged(GameMode mode)
+        {
+            if (mode != GameMode.Exploring || !InConversation) return;
+
+            InConversation = false;
+            ConversationEnded?.Invoke();
         }
 
         public AimHint GetAimHint() => AimHint.Talk;

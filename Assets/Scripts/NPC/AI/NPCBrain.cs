@@ -1,7 +1,6 @@
 using UnityEngine;
 using ProjectCook.AI;
 using ProjectCook.Core;
-using ProjectCook.Dialogue;
 using ProjectCook.Quests;
 
 namespace ProjectCook.NPC
@@ -18,7 +17,6 @@ namespace ProjectCook.NPC
 
         private NPCCharacter character;
         private AgentBrain brain;
-        private bool inDialogue;
 
         public bool IsCraving => brain.IsWanting;
 
@@ -30,35 +28,22 @@ namespace ProjectCook.NPC
 
         private void OnEnable()
         {
-            MessageBus<DialogueStarted>.Subscribe(HandleDialogueStarted);
+            character.ConversationStarted += HandleConversationStarted;
+            character.ConversationEnded += HandleConversationEnded;
             MessageBus<QuestCompleted>.Subscribe(HandleQuestCompleted);
-            GameModeManager.ModeChanged += HandleModeChanged;
         }
 
         private void OnDisable()
         {
-            MessageBus<DialogueStarted>.Unsubscribe(HandleDialogueStarted);
+            character.ConversationStarted -= HandleConversationStarted;
+            character.ConversationEnded -= HandleConversationEnded;
             MessageBus<QuestCompleted>.Unsubscribe(HandleQuestCompleted);
-            GameModeManager.ModeChanged -= HandleModeChanged;
-            inDialogue = false;
         }
 
-        private void HandleDialogueStarted(DialogueStarted message)
-        {
-            if (message.SpeakerId != character.SpeakerId) return;
+        private void HandleConversationStarted() => brain.Hold("Talking with the player");
 
-            inDialogue = true;
-            brain.Hold("Talking with the player");
-        }
-
-        // ร้านค้าและกล่องให้ของเปิดต่อหลังบทสนทนาปิด จึงรอจนกลับไปเดินสำรวจจริงก่อน แล้วยืนรออีกครู่เผื่อผู้เล่นจะคุยอีก
-        private void HandleModeChanged(GameMode mode)
-        {
-            if (mode != GameMode.Exploring || !inDialogue) return;
-
-            inDialogue = false;
-            brain.Release(afterTalkWaitSeconds, "Waiting for the player");
-        }
+        // ยืนรออีกครู่เผื่อผู้เล่นจะคุยอีก
+        private void HandleConversationEnded() => brain.Release(afterTalkWaitSeconds, "Waiting for the player");
 
         private void HandleQuestCompleted(QuestCompleted message)
         {

@@ -8,24 +8,11 @@ namespace ProjectCook.Core
 {
     /// <summary>ไฟล์ save ก้อนเดียวของเกม: รวมส่วนที่แต่ละระบบลงทะเบียนไว้ save อัตโนมัติเฉพาะตอนอยู่ในพื้นที่ที่ไม่ใช่ข้างนอก</summary>
     // ตอนพัฒนา save ปิดเป็นค่าเริ่มต้น กด Play แล้วเริ่มใหม่ทุกครั้ง ปุ่ม Dev/ToggleSave เปิดปิดและจำค่าข้ามการกด Play เกมจริง save เสมอ
+    // ข้อมูลเดิมห้ามหายเพราะระบบเดียวพัง: ไฟล์ที่อ่านไม่ได้ถูกย้ายเก็บ และส่วนที่พังเขียนข้อมูลล่าสุดที่ดีกลับไปแทน
     public class SaveService : SceneSingleton<SaveService>
     {
         private const int Version = 1;
         private const string DevEnabledKey = "ProjectCook.DevSaveEnabled";
-
-        [Serializable]
-        private class SaveFile
-        {
-            public int version;
-            public List<Section> sections = new List<Section>();
-        }
-
-        [Serializable]
-        private class Section
-        {
-            public string key;
-            public string data;
-        }
 
         [Tooltip("ปุ่มเปิดปิดการ save ตอนพัฒนา (Dev/ToggleSave)")]
         [SerializeField] private InputActionReference toggleAction;
@@ -36,8 +23,14 @@ namespace ProjectCook.Core
 
         private readonly Dictionary<string, ISaveSection> sections = new Dictionary<string, ISaveSection>();
 
-        // ข้อมูลที่อ่านจากไฟล์แต่เจ้าของยังไม่ลงทะเบียน (เช่น ของในบ้านก่อนบ้านโหลดเสร็จ) และต้องเขียนกลับแม้ยังไม่มีใครรับ
+        // ข้อมูลที่เจ้าของไม่ได้ลงทะเบียนอยู่ (ยังไม่โหลด หรือถูกปลดไปแล้ว) ต้องเขียนกลับทุกครั้งแม้ไม่มีใครรับ
         private readonly Dictionary<string, string> unclaimed = new Dictionary<string, string>();
+
+        // ข้อมูลล่าสุดที่ดีของแต่ละส่วน ใช้แทนเมื่อจดข้อมูลส่วนนั้นไม่ได้
+        private readonly Dictionary<string, string> lastGood = new Dictionary<string, string>();
+
+        // ส่วนที่คืนข้อมูลไม่สำเร็จ สถานะในเกมไม่ตรงกับไฟล์ จึงเขียนข้อมูลเดิมกลับแทนการจดใหม่จนกว่าจะเริ่มเกมใหม่
+        private readonly HashSet<string> restoreFailed = new HashSet<string>();
 
         private LocationLoader loader;
         private float nextAutosave;
@@ -48,6 +41,11 @@ namespace ProjectCook.Core
         public event Action EnabledChanged;
 
         private static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
+
+        // สำเนาของไฟล์ก่อนเขียนทับครั้งล่าสุด ใช้แทนเมื่อไฟล์หลักอ่านไม่ได้
+        private static string BackupPath => FilePath + ".bak";
+
+        private static string TempPath => FilePath + ".tmp";
 
         protected override void Awake()
         {
@@ -74,20 +72,33 @@ namespace ProjectCook.Core
         /// <summary>ลงทะเบียนส่วนของระบบหนึ่ง ถ้าไฟล์มีข้อมูลของส่วนนี้จะคืนให้ทันที</summary>
         public void Register(ISaveSection section)
         {
-            sections[section.SectionKey] = section;
-            if (unclaimed.TryGetValue(section.SectionKey, out string data))
+            string key = section.SectionKey;
+            sections[key] = section;
+            if (!unclaimed.TryGetValue(key, out string data)) return;
+
+            unclaimed.Remove(key);
+            lastGood[key] = data;
+            try
             {
-                unclaimed.Remove(section.SectionKey);
                 section.Restore(data);
+            }
+            catch (Exception e)
+            {
+                restoreFailed.Add(key);
+                Debug.LogError($"[SaveService] คืนข้อมูลส่วน '{key}' ไม่สำเร็จ จะเก็บข้อมูลเดิมไว้ในไฟล์โดยไม่จดทับ", this);
+                Debug.LogException(e, this);
             }
         }
 
         public void Unregister(ISaveSection section)
         {
-            if (sections.TryGetValue(section.SectionKey, out ISaveSection registered) && registered == section)
-            {
-                sections.Remove(section.SectionKey);
-            }
+            string key = section.SectionKey;
+            if (!sections.TryGetValue(key, out ISaveSection registered) || registered != section) return;
+
+            sections.Remove(key);
+
+            // เจ้าของถูกปลด (เช่น ฉากพื้นที่ถูกปลด) ข้อมูลยังต้องอยู่ในไฟล์ จดตอนนี้ไม่ได้เพราะของในฉากอาจถูกทำลายไปบางส่วนแล้ว
+            if (lastGood.TryGetValue(key, out string data)) unclaimed[key] = data;
         }
 
         private void Update()
@@ -114,39 +125,102 @@ namespace ProjectCook.Core
 
         public void Save()
         {
-            var file = new SaveFile { version = Version };
+            var data = new Dictionary<string, string>(unclaimed);
             foreach (KeyValuePair<string, ISaveSection> section in sections)
             {
-                file.sections.Add(new Section { key = section.Key, data = section.Value.Capture() });
-            }
-            foreach (KeyValuePair<string, string> data in unclaimed)
-            {
-                file.sections.Add(new Section { key = data.Key, data = data.Value });
+                data[section.Key] = CaptureOrLastGood(section.Key, section.Value);
             }
 
-            // เขียนลงไฟล์ชั่วคราวก่อน ไฟล์จริงจะไม่เสียถ้าเกมดับกลางการเขียน
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonUtility.ToJson(file));
-            if (File.Exists(FilePath)) File.Delete(FilePath);
-            File.Move(temp, FilePath);
-
+            Write(SaveFileFormat.Write(Version, data));
             nextAutosave = Time.unscaledTime + autosaveInterval;
+        }
+
+        private string CaptureOrLastGood(string key, ISaveSection section)
+        {
+            if (!restoreFailed.Contains(key))
+            {
+                try
+                {
+                    string captured = section.Capture();
+                    lastGood[key] = captured;
+                    return captured;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[SaveService] จดข้อมูลส่วน '{key}' ไม่สำเร็จ ใช้ข้อมูลล่าสุดที่ดีแทน", this);
+                    Debug.LogException(e, this);
+                }
+            }
+
+            return lastGood.TryGetValue(key, out string old) ? old : string.Empty;
+        }
+
+        // เขียนไฟล์ชั่วคราวก่อนแล้วสลับเข้าแทนที่ ไฟล์จริงจึงมีอยู่เสมอแม้เกมดับกลางการเขียน
+        private void Write(string json)
+        {
+            try
+            {
+                File.WriteAllText(TempPath, json);
+                if (File.Exists(FilePath)) File.Replace(TempPath, FilePath, BackupPath);
+                else File.Move(TempPath, FilePath);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogError($"[SaveService] เขียนไฟล์ save ไม่สำเร็จ: {e.Message}", this);
+            }
         }
 
         private void Load()
         {
-            if (!File.Exists(FilePath)) return;
+            if (TryLoadFrom(FilePath)) return;
 
-            SaveFile file = JsonUtility.FromJson<SaveFile>(File.ReadAllText(FilePath));
-            if (file == null || file.version != Version)
+            // ไฟล์หลักใช้ไม่ได้ ลองสำเนาก่อนเขียนทับครั้งล่าสุด
+            if (TryLoadFrom(BackupPath))
             {
-                Debug.LogWarning($"[SaveService] ไฟล์ save เวอร์ชัน {file?.version} ไม่ตรงกับ {Version} เริ่มเกมใหม่แทน", this);
-                return;
+                Debug.LogWarning("[SaveService] ใช้ไฟล์สำรองแทนไฟล์หลัก", this);
+            }
+        }
+
+        private bool TryLoadFrom(string path)
+        {
+            if (!File.Exists(path)) return false;
+
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogError($"[SaveService] อ่าน {Path.GetFileName(path)} ไม่ได้: {e.Message}", this);
+                return false;
             }
 
-            foreach (Section section in file.sections)
+            if (!SaveFileFormat.TryRead(json, Version, out Dictionary<string, string> loaded, out string problem))
             {
-                unclaimed[section.key] = section.data;
+                SetAside(path, problem);
+                return false;
+            }
+
+            foreach (KeyValuePair<string, string> section in loaded)
+            {
+                unclaimed[section.Key] = section.Value;
+            }
+            return true;
+        }
+
+        // ย้ายไฟล์ที่ใช้ไม่ได้ไปเก็บไว้ ไม่ให้ save รอบถัดไปเขียนทับ ยังเปิดดูหรือกู้เองได้ภายหลัง
+        private void SetAside(string path, string problem)
+        {
+            string kept = $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+            try
+            {
+                File.Move(path, kept);
+                Debug.LogError($"[SaveService] {Path.GetFileName(path)} ใช้ไม่ได้ ({problem}) ย้ายไปเก็บที่ {kept}", this);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogError($"[SaveService] {Path.GetFileName(path)} ใช้ไม่ได้ ({problem}) และย้ายไปเก็บไม่ได้: {e.Message}", this);
             }
         }
 
@@ -160,7 +234,10 @@ namespace ProjectCook.Core
             if (IsEnabled)
             {
                 unclaimed.Clear();
+                lastGood.Clear();
+                restoreFailed.Clear();
                 if (File.Exists(FilePath)) File.Delete(FilePath);
+                if (File.Exists(BackupPath)) File.Delete(BackupPath);
                 if (CanSaveHere) Save();
             }
 
