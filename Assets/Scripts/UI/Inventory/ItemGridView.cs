@@ -6,10 +6,10 @@ using ProjectCook.Inventory;
 
 namespace ProjectCook.UI
 {
-    /// <summary>วาดตารางกระเป๋าหนึ่งตาราง และแปลงตำแหน่งเมาส์เป็นช่อง การลากและคลิกของส่งต่อให้ ItemDragController</summary>
+    /// <summary>วาดตารางกระเป๋าหนึ่งตาราง แปลงตำแหน่งเมาส์เป็นช่อง และเป็นปลายทางของการลาก การลากและคลิกของส่งต่อให้ ItemDragController</summary>
     // ต้องมี Graphic ที่ Raycast Target เต็มพื้นที่ตาราง ไม่งั้นเมาส์ตรงช่องว่างระหว่างช่องจะไม่นับว่าอยู่บนตาราง
     [RequireComponent(typeof(RectTransform))]
-    public class ItemGridView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public class ItemGridView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IItemDropTarget
     {
         [Header("Templates")]
         [Tooltip("ช่องพื้นหลังหนึ่งช่อง (ปิดไว้) ถูกคัดลอกตามจำนวนช่องของตาราง")]
@@ -25,6 +25,7 @@ namespace ProjectCook.UI
         private ItemGrid grid;
         private readonly List<RectTransform> itemViews = new List<RectTransform>();
         private ItemDragController dragController;
+        private InventoryScreen screen;
 
         public ItemGrid Grid => grid;
 
@@ -37,6 +38,7 @@ namespace ProjectCook.UI
         private void Awake()
         {
             dragController = GetComponentInParent<ItemDragController>();
+            screen = GetComponentInParent<InventoryScreen>();
         }
 
         public void Bind(ItemStorage owner, ItemGrid target)
@@ -103,20 +105,52 @@ namespace ProjectCook.UI
             InventoryItem item = grid.GetItemAt(Vector2Int.FloorToInt(point / Step));
             if (item == null) return;
 
-            dragController.BeginDrag(this, item, point - (Vector2)item.Position * Step, eventData);
+            var source = ItemSource.InStorage(Storage, item);
+            dragController.Begin(source, item.Definition.GetDisplayName(), SpanOf(item.Size), point - (Vector2)item.Position * Step, eventData);
         }
 
         public void OnDrag(PointerEventData eventData) => dragController.Drag(eventData);
 
         public void OnEndDrag(PointerEventData eventData) => dragController.EndDrag(eventData);
 
+        // ซ้าย = ย้ายด่วน (ถ้ากด Shift ค้าง) ขวา = เมนูของ
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (eventData.button != PointerEventData.InputButton.Left) return;
             if (!TryGetCell(eventData.position, eventData.pressEventCamera, out Vector2Int cell)) return;
 
             InventoryItem item = grid.GetItemAt(cell);
-            if (item != null) dragController.TryQuickMove(Storage, item);
+            if (item == null) return;
+
+            if (eventData.button == PointerEventData.InputButton.Left) dragController.TryQuickMove(Storage, item);
+            else if (eventData.button == PointerEventData.InputButton.Right) screen.ContextMenu.Open(ItemSource.InStorage(Storage, item), eventData.position, eventData.pressEventCamera);
+        }
+
+        public bool CanAccept(ItemDrag drag) =>
+            TryGetDropCell(drag, out Vector2Int cell) && PlayerItemTransfer.Instance.Actions.CanStoreAt(drag.Source, Storage, grid, cell, drag.Rotated);
+
+        public void Accept(ItemDrag drag)
+        {
+            if (TryGetDropCell(drag, out Vector2Int cell)) PlayerItemTransfer.Instance.Actions.StoreAt(drag.Source, Storage, grid, cell, drag.Rotated);
+        }
+
+        public bool TrySnapGhost(ItemDrag drag, RectTransform ghost)
+        {
+            if (!TryGetDropCell(drag, out Vector2Int cell)) return false;
+
+            ghost.sizeDelta = SpanOf(drag.Source.Item.SizeWhen(drag.Rotated));
+            ghost.position = CellToWorld(cell);
+            return true;
+        }
+
+        // ช่องมุมซ้ายบนที่ของจะลง ของที่จับกลาง (จากมือ) วัดจากกลางขนาดของในตารางนี้
+        private bool TryGetDropCell(ItemDrag drag, out Vector2Int cell)
+        {
+            cell = default;
+            if (drag.Source.Item == null || !TryGetCell(drag.Pointer, drag.EventCamera, out Vector2Int pointerCell)) return false;
+
+            Vector2 grab = drag.GrabCentered ? SpanOf(drag.Source.Item.SizeWhen(drag.Rotated)) * 0.5f : drag.GrabOffset;
+            cell = pointerCell - Vector2Int.FloorToInt(grab / Step);
+            return true;
         }
 
         public bool TryGetCell(Vector2 screenPosition, Camera eventCamera, out Vector2Int cell)

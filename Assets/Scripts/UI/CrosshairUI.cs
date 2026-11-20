@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using ProjectCook.Core;
+using ProjectCook.Player;
 
 namespace ProjectCook.UI
 {
@@ -39,6 +40,16 @@ namespace ProjectCook.UI
         [Tooltip("Transform ของกล้องหลักสำหรับตรวจจับการหันกล้อง (เว้นว่าง = Camera.main)")]
         [SerializeField] private Transform targetCamera;
 
+        [Header("Hold")]
+        [Tooltip("ผู้ฟังปุ่มปฏิสัมพันธ์ ใช้อ่านความคืบหน้าของการกดค้าง")]
+        [SerializeField] private PlayerInteractor interactor;
+
+        [Tooltip("วงที่เต็มขึ้นระหว่างกดค้าง (Image แบบ Filled)")]
+        [SerializeField] private Image holdRing;
+
+        [Tooltip("ข้อความบอกว่ากดค้างทำอะไร แสดงเฉพาะของที่ทำได้สองอย่าง")]
+        [SerializeField] private GameObject holdLabel;
+
         [Header("Default Dot Fade")]
         [Tooltip("ความทึบสูงสุดของจุด default ตอนแสดงเต็มที่ และของไอคอนที่ไม่ได้ตั้ง alpha ไว้")]
         [Range(0f, 1f)]
@@ -63,6 +74,7 @@ namespace ProjectCook.UI
         // แคช provider ของ collider ล่าสุด จะค้น component ใหม่เฉพาะตอนเล็งเปลี่ยนชิ้น
         private Collider lastTarget;
         private IAimHintProvider lastProvider;
+        private IInteractionRedirect lastRedirect;
         private AimHint currentHint = AimHint.None;
         private AimHint pendingHint = AimHint.None;
         private float pendingSince;
@@ -119,6 +131,7 @@ namespace ProjectCook.UI
                 currentHint = hint;
                 ApplyIcon(hint);
             }
+            UpdateHold(hint);
 
             // ไอคอนการกระทำต้องเห็นชัดเสมอ มีแค่จุด default ที่จางได้
             if (hint != AimHint.None)
@@ -161,13 +174,29 @@ namespace ProjectCook.UI
 
             Collider target = aiming.Target;
 
-            if (target != lastTarget)
+            // เทียบตัวจริง ไม่ใช้ != ของ Unity: ของที่เพิ่งถูกเก็บ (ทำลายแล้ว) นับว่าเท่ากับ null จนแคชไม่ถูกล้าง
+            if (!ReferenceEquals(target, lastTarget))
             {
                 lastTarget = target;
                 lastProvider = target != null ? target.GetComponentInParent<IAimHintProvider>() : null;
+                lastRedirect = target != null ? target.GetComponentInParent<IInteractionRedirect>() : null;
             }
 
+            // ของที่เป็นส่วนของสถานีอยู่ (กระทะบนเตา) ทำได้สองอย่าง ต้องบอกให้รู้ว่ากดค้างได้
+            if (lastRedirect != null && lastRedirect.RedirectTarget != null) return AimHint.UseOrPickUp;
+
             return lastProvider != null ? lastProvider.GetAimHint() : AimHint.None;
+        }
+
+        private void UpdateHold(AimHint hint)
+        {
+            float progress = interactor != null ? interactor.HoldProgress : 0f;
+            if (holdRing != null)
+            {
+                holdRing.enabled = progress > 0f;
+                holdRing.fillAmount = progress;
+            }
+            if (holdLabel != null) holdLabel.SetActive(hint == AimHint.UseOrPickUp);
         }
 
         private void ApplyIcon(AimHint hint)

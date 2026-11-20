@@ -22,8 +22,13 @@ namespace ProjectCook.Stations
         [Tooltip("สถานีที่ใช้เมาส์กดปุ่ม UI ให้ปลดล็อกเคอร์เซอร์ตลอดที่อยู่ในสถานี")]
         [SerializeField] protected bool unlockCursor;
 
-        [Tooltip("ต้องวางของในมือก่อนถึงจะเข้าได้")]
-        [SerializeField] private bool requireEmptyHands;
+        [Header("Panel Hole")]
+        [Tooltip("ช่องโปร่งบนหน้าจอกระเป๋าที่มองทะลุเห็นสถานี (สัดส่วนจอ 0–1 นับจากซ้ายล่าง) จัดกล้องให้จุดวางทุกจุดอยู่ในช่องนี้ เต็มจอ = ยังไม่ได้ตั้ง")]
+        [SerializeField] private Rect panelHole = new Rect(0f, 0f, 1f, 1f);
+
+        public Rect PanelHole => panelHole;
+
+        public CinemachineCamera StationCamera => stationCamera;
 
         private readonly StationModuleGroup modules = new StationModuleGroup();
 
@@ -40,29 +45,12 @@ namespace ProjectCook.Stations
             CameraManager.SetLookInput(stationCamera, false);
         }
 
-        // เงื่อนไขเดียวกับ Interact: เข้าไม่ได้ก็ไม่ต้องบอกว่าใช้ได้
-        public virtual AimHint GetAimHint() => IsBlockedByHeldItem ? AimHint.None : AimHint.Use;
+        public virtual AimHint GetAimHint() => AimHint.Use;
 
         /// <summary>สถานีที่มีเงื่อนไขก่อนเข้าใช้งานให้ Override แล้วเรียก EnterStation เอง</summary>
         public virtual void Interact()
         {
-            // โหมด Station ปิดการหยิบอยู่แล้ว จึงกันแค่ตอนเข้าพอ
-            if (IsBlockedByHeldItem)
-            {
-                DevLog.Refused(this, $"เข้า {name}", "ต้องวางของในมือก่อน");
-                return;
-            }
-
             EnterStation();
-        }
-
-        private bool IsBlockedByHeldItem
-        {
-            get
-            {
-                EquipmentManager equipment = EquipmentManager.Instance;
-                return requireEmptyHands && equipment != null && equipment.IsHoldingAnything;
-            }
         }
 
         /// <summary>สลับกล้องมายังสถานีนี้ เปลี่ยนโหมดเกม แล้วสั่งเปิดโมดูลทั้งหมด</summary>
@@ -107,6 +95,11 @@ namespace ProjectCook.Stations
         protected virtual void OnExitPressed()
         {
             ExitStation();
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            StationView.DrawGizmos(stationCamera, panelHole, GetComponentsInChildren<PlacementPoint>(true));
         }
     }
 }

@@ -5,7 +5,8 @@ using ProjectCook.Stations;
 
 namespace ProjectCook.Cooking
 {
-    /// <summary>เลื่อนและเอียงกระทะบนเตาด้วยปุ่มทิศทาง ระหว่างอยู่ที่สถานี ออกแล้วกระทะกลับที่เดิม</summary>
+    /// <summary>เลื่อนและเอียงกระทะด้วยปุ่มทิศทางระหว่างผู้เล่นเข้าสถานีย่อยของหัวเตา ออกแล้วกระทะกลับท่าเดิม</summary>
+    // กระทะบนหัวเตาถูก SeatedCollider ล็อกนิ่งไว้แล้ว ท่าตั้งต้นคือท่าตอนเริ่มคุม ไม่ได้อ้างวัตถุแม่
     [RequireComponent(typeof(Rigidbody))]
     public class PanController : MonoBehaviour, IStationModule
     {
@@ -40,14 +41,15 @@ namespace ProjectCook.Cooking
         private Rigidbody panRigidbody;
         private Camera cachedMainCamera;
 
-        private Vector3 initialLocalPosition;
-        private Quaternion initialLocalRotation;
+        // ท่าตอนเริ่มคุม ระยะเลื่อนวัดในแกนของท่านี้
+        private Vector3 homePosition;
+        private Quaternion homeRotation;
 
-        private Vector3 targetLocalPosition;
-        private Quaternion targetLocalRotation;
+        private Vector3 offset;
+        private Quaternion targetRotation;
 
-        private bool isControllerActive = false;
-        private bool isResetting = false;
+        private bool isControllerActive;
+        private bool isResetting;
 
         private Camera GetMainCamera()
         {
@@ -58,100 +60,63 @@ namespace ProjectCook.Cooking
         private void Awake()
         {
             panRigidbody = GetComponent<Rigidbody>();
-            panRigidbody.isKinematic = true;
-            panRigidbody.useGravity = false;
             panRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
-
-            initialLocalPosition = transform.localPosition;
-            initialLocalRotation = transform.localRotation;
-
-            targetLocalPosition = initialLocalPosition;
-            targetLocalRotation = initialLocalRotation;
         }
 
         public void OnStationEnter()
         {
-            SetControllerActive(true);
+            // คุมได้เฉพาะกระทะที่วางบนจุดแล้ว (SeatedCollider ล็อกนิ่งให้) กระทะที่ตกได้ขยับด้วย MovePosition ไม่ได้
+            if (!panRigidbody.isKinematic) return;
+
+            // คุมต่อระหว่างกำลังกลับที่ ใช้ท่าตั้งต้นเดิม ไม่งั้นท่าที่ยังยกค้างจะกลายเป็นท่าใหม่
+            if (!isResetting)
+            {
+                homePosition = transform.position;
+                homeRotation = transform.rotation;
+            }
+
+            isControllerActive = true;
+            isResetting = false;
+            offset = Vector3.up * startHeightOffset;
+            targetRotation = homeRotation;
         }
 
         public void OnStationExit()
         {
-            SetControllerActive(false);
-        }
+            if (!isControllerActive) return;
 
-        private void SetControllerActive(bool active)
-        {
-            isControllerActive = active;
-            if (!active)
-            {
-                ResetPanPosition();
-            }
-            else
-            {
-                isResetting = false;
-                targetLocalPosition = initialLocalPosition + new Vector3(0f, startHeightOffset, 0f);
-            }
-        }
-
-        private void ResetPanPosition()
-        {
-            targetLocalPosition = initialLocalPosition;
-            targetLocalRotation = initialLocalRotation;
+            isControllerActive = false;
             isResetting = true;
         }
 
         private void Update()
         {
-            if (isControllerActive)
+            if (!isControllerActive) return;
+
+            // เปิดหน้าต่างทับสถานีอยู่ ชุดปุ่ม Station ปิด ค่าเป็นศูนย์ กระทะจึงคืนมุมเหมือนปล่อยปุ่ม
+            Vector2 input = moveAction.ReadValue<Vector2>();
+            if (input.sqrMagnitude > 0.001f)
             {
-                // เปิดหน้าต่างทับสถานีอยู่ ชุดปุ่ม Station ปิด ค่าเป็นศูนย์ กระทะจึงคืนมุมเหมือนปล่อยปุ่ม
-                Vector2 input = moveAction.ReadValue<Vector2>();
+                // ทิศอ้างอิง = กล้องที่มองอยู่ (Cinemachine ย้าย Camera.main มาที่กล้องสถานีแล้ว)
+                Camera mainCam = GetMainCamera();
+                Transform refTrans = mainCam != null ? mainCam.transform : transform;
+                Vector3 forward = Vector3.ProjectOnPlane(refTrans.forward, Vector3.up).normalized;
+                Vector3 right = Vector3.ProjectOnPlane(refTrans.right, Vector3.up).normalized;
 
-                if (input.sqrMagnitude > 0.001f)
-                {
-                    // ทิศอ้างอิง = กล้องที่มองอยู่ (Cinemachine ย้าย Camera.main มาที่กล้องสถานีแล้ว)
-                    Camera mainCam = GetMainCamera();
-                    Transform refTrans = mainCam != null ? mainCam.transform : transform;
-                    Vector3 forward = Vector3.ProjectOnPlane(refTrans.forward, Vector3.up).normalized;
-                    Vector3 right = Vector3.ProjectOnPlane(refTrans.right, Vector3.up).normalized;
+                Vector3 worldMove = (forward * input.y + right * input.x) * (moveSpeed * Time.deltaTime);
+                offset += Quaternion.Inverse(homeRotation) * worldMove;
+                offset.x = Mathf.Clamp(offset.x, -moveBounds.x, moveBounds.x);
+                offset.y = startHeightOffset;
+                offset.z = Mathf.Clamp(offset.z, -moveBounds.y, moveBounds.y);
 
-                    Vector3 worldMoveDir = (forward * input.y) + (right * input.x);
-
-                    Vector3 localMoveDir = transform.parent != null
-                        ? transform.parent.InverseTransformDirection(worldMoveDir)
-                        : worldMoveDir;
-
-                    Vector3 moveDelta = localMoveDir * (moveSpeed * Time.deltaTime);
-                    targetLocalPosition += moveDelta;
-
-                    targetLocalPosition.x = Mathf.Clamp(
-                        targetLocalPosition.x,
-                        initialLocalPosition.x - moveBounds.x,
-                        initialLocalPosition.x + moveBounds.x
-                    );
-                    targetLocalPosition.y = initialLocalPosition.y + startHeightOffset;
-                    targetLocalPosition.z = Mathf.Clamp(
-                        targetLocalPosition.z,
-                        initialLocalPosition.z - moveBounds.y,
-                        initialLocalPosition.z + moveBounds.y
-                    );
-
-                    // เอียงตามทิศที่กล้องมอง ดันไปทางไหน ขอบกระทะฝั่งนั้นต่ำลง
-                    Quaternion tiltWorldRot = Quaternion.AngleAxis(input.y * maxTiltAngle, right) *
-                                              Quaternion.AngleAxis(-input.x * maxTiltAngle, forward);
-
-                    Transform parentTrans = transform.parent;
-                    Quaternion initialWorldRot = parentTrans != null ? parentTrans.rotation * initialLocalRotation : initialLocalRotation;
-                    Quaternion targetWorldRot = tiltWorldRot * initialWorldRot;
-
-                    targetLocalRotation = parentTrans != null
-                        ? Quaternion.Inverse(parentTrans.rotation) * targetWorldRot
-                        : targetWorldRot;
-                }
-                else if (autoCenterRotationOnRelease)
-                {
-                    targetLocalRotation = initialLocalRotation;
-                }
+                // เอียงตามทิศที่กล้องมอง ดันไปทางไหน ขอบกระทะฝั่งนั้นต่ำลง
+                targetRotation = Quaternion.AngleAxis(input.y * maxTiltAngle, right)
+                    * Quaternion.AngleAxis(-input.x * maxTiltAngle, forward)
+                    * homeRotation;
+            }
+            else if (autoCenterRotationOnRelease)
+            {
+                targetRotation = homeRotation;
             }
         }
 
@@ -159,56 +124,34 @@ namespace ProjectCook.Cooking
         {
             if (isControllerActive)
             {
-                Vector3 newLocalPos = Vector3.Lerp(
-                    transform.localPosition,
-                    targetLocalPosition,
-                    Time.fixedDeltaTime * smoothSpeed
-                );
-
-                Quaternion newLocalRot = Quaternion.Slerp(
-                    transform.localRotation,
-                    targetLocalRotation,
-                    Time.fixedDeltaTime * tiltSmoothSpeed
-                );
-
-                ApplyPhysicsTransform(newLocalPos, newLocalRot);
+                MoveTowards(homePosition + homeRotation * offset, targetRotation);
             }
             else if (isResetting)
             {
-                Vector3 newLocalPos = Vector3.Lerp(
-                    transform.localPosition,
-                    initialLocalPosition,
-                    Time.fixedDeltaTime * smoothSpeed
-                );
+                MoveTowards(homePosition, homeRotation);
 
-                Quaternion newLocalRot = Quaternion.Slerp(
-                    transform.localRotation,
-                    initialLocalRotation,
-                    Time.fixedDeltaTime * tiltSmoothSpeed
-                );
-
-                ApplyPhysicsTransform(newLocalPos, newLocalRot);
-
-                bool posReached = Vector3.SqrMagnitude(transform.localPosition - initialLocalPosition) < 0.00001f;
-                bool rotReached = Quaternion.Angle(transform.localRotation, initialLocalRotation) < 0.1f;
-
+                bool posReached = (transform.position - homePosition).sqrMagnitude < 0.00001f;
+                bool rotReached = Quaternion.Angle(transform.rotation, homeRotation) < 0.1f;
                 if (posReached && rotReached)
                 {
-                    ApplyPhysicsTransform(initialLocalPosition, initialLocalRotation);
+                    ApplyPhysicsTransform(homePosition, homeRotation);
                     isResetting = false;
                 }
             }
         }
 
-        // ย้ายผ่าน MovePosition/MoveRotation ของที่วางบนกระทะจึงถูกพาไปด้วยตามฟิสิกส์ ไม่วาร์ปทะลุ
-        private void ApplyPhysicsTransform(Vector3 localPos, Quaternion localRot)
+        private void MoveTowards(Vector3 position, Quaternion rotation)
         {
-            Transform parentTrans = transform.parent;
-            Vector3 worldPos = parentTrans != null ? parentTrans.TransformPoint(localPos) : localPos;
-            Quaternion worldRot = parentTrans != null ? parentTrans.rotation * localRot : localRot;
+            ApplyPhysicsTransform(
+                Vector3.Lerp(transform.position, position, Time.fixedDeltaTime * smoothSpeed),
+                Quaternion.Slerp(transform.rotation, rotation, Time.fixedDeltaTime * tiltSmoothSpeed));
+        }
 
-            panRigidbody.MovePosition(worldPos);
-            panRigidbody.MoveRotation(worldRot);
+        // ย้ายผ่าน MovePosition/MoveRotation ของที่วางบนกระทะจึงถูกพาไปด้วยตามฟิสิกส์ ไม่วาร์ปทะลุ
+        private void ApplyPhysicsTransform(Vector3 position, Quaternion rotation)
+        {
+            panRigidbody.MovePosition(position);
+            panRigidbody.MoveRotation(rotation);
         }
     }
 }

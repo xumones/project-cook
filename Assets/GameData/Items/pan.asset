@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cd0a63c90a630b419a51173910e5469, type: 3}
+  m_Name: pan
+  m_EditorClassIdentifier: ProjectCook.Items::ProjectCook.Items.ItemDefinitionSO
+  itemId: pan
+  displayName:
+    m_TableReference:
+      m_TableCollectionName: 
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key: 
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  prefab: {fileID: 5081184632237657810, guid: aa1eb0206a900e044ac969a224399caf, type: 3}
+  gridSize: {x: 1, y: 1}
+  tags:
+  - {fileID: 11400000, guid: 03e330b214dd5c54c804ed9e220735fd, type: 2}
+  price: 0
+  references:
+    version: 2
+    RefIds: []

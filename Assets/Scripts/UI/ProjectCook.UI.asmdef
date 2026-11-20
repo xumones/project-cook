@@ -5,7 +5,9 @@
         "ProjectCook.Core",
         "ProjectCook.Items",
         "ProjectCook.Inventory",
+        "ProjectCook.Player",
         "Unity.InputSystem",
+        "Unity.Localization",
         "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],

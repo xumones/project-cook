@@ -19,7 +19,7 @@ namespace ProjectCook.Tests
         }
 
         // prefab ที่มี StorableItem = เก็บได้ ไม่มี = ถือได้อย่างเดียว (เช่นจาน)
-        private InventoryItem CreateItem(bool storable)
+        private InventoryItem CreateItem(bool storable, int size = 1)
         {
             var prefab = new GameObject("prefab");
             prefab.AddComponent<Item>();
@@ -28,6 +28,7 @@ namespace ProjectCook.Tests
             var definition = ScriptableObject.CreateInstance<ItemDefinitionSO>();
             var serialized = new SerializedObject(definition);
             serialized.FindProperty("prefab").objectReferenceValue = prefab;
+            serialized.FindProperty("gridSize").vector2IntValue = new Vector2Int(size, size);
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             objects.Add(prefab);
@@ -84,6 +85,42 @@ namespace ProjectCook.Tests
             ItemStorage other = CreateStorage();
 
             Assert.IsFalse(storage.TryPlace(CreateItem(storable: true), other.Grids[0], Vector2Int.zero, false));
+        }
+
+        [Test]
+        public void TryReplace_PutsIncomingWhereOutgoingWas()
+        {
+            ItemStorage storage = CreateStorage();
+            InventoryItem outgoing = CreateItem(storable: true);
+            InventoryItem incoming = CreateItem(storable: true);
+            storage.TryPlace(outgoing, storage.Grids[0], new Vector2Int(2, 3), false);
+
+            Assert.IsTrue(storage.TryReplace(outgoing, incoming));
+            Assert.AreSame(incoming, storage.Grids[0].GetItemAt(new Vector2Int(2, 3)));
+            Assert.IsFalse(storage.Grids[0].Contains(outgoing));
+        }
+
+        [Test]
+        public void TryReplace_FullStorage_UsesTheSpaceOutgoingLeft()
+        {
+            var storage = new ItemStorage(new[] { new ItemGrid(new Vector2Int(2, 1)) });
+            InventoryItem outgoing = CreateItem(storable: true);
+            storage.TryAdd(outgoing);
+            storage.TryAdd(CreateItem(storable: true));
+
+            Assert.IsTrue(storage.TryReplace(outgoing, CreateItem(storable: true)));
+        }
+
+        [Test]
+        public void TryReplace_NoRoom_LeavesEverythingAsItWas()
+        {
+            var storage = new ItemStorage(new[] { new ItemGrid(new Vector2Int(2, 2)) });
+            InventoryItem outgoing = CreateItem(storable: true);
+            storage.TryPlace(outgoing, storage.Grids[0], new Vector2Int(1, 1), false);
+            storage.TryPlace(CreateItem(storable: true), storage.Grids[0], Vector2Int.zero, false);
+
+            Assert.IsFalse(storage.TryReplace(outgoing, CreateItem(storable: true, size: 2)));
+            Assert.AreSame(outgoing, storage.Grids[0].GetItemAt(new Vector2Int(1, 1)));
         }
 
         private class FakeRules : IStorageRules

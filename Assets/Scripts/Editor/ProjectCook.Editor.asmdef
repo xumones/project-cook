@@ -4,6 +4,9 @@
     "references": [
         "ProjectCook.AI",
         "ProjectCook.Core",
+        "ProjectCook.Items",
+        "ProjectCook.Stations",
+        "Unity.Cinemachine",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [

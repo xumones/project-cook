@@ -68,13 +68,16 @@ namespace ProjectCook.Items
             return GetHeld(side) == null;
         }
 
+        /// <summary>ของชนิดนี้ที่เป็นข้อมูลอยู่ สร้างขึ้นมาใส่มือนี้ได้ไหม (มือว่างและของถือได้)</summary>
+        public bool CanSpawnInHand(ItemDefinitionSO definition, HandSide side) =>
+            GetHeld(side) == null && AnchorOf(side) != null && definition.IsHoldable;
+
         /// <summary>สร้างวัตถุของไอเทมที่เป็นข้อมูลแล้วใส่มือที่ระบุ false = มือไม่ว่างหรือไอเทมนี้ถือไม่ได้ ซึ่งจะไม่มีอะไรถูกสร้าง</summary>
         public bool TrySpawnInHand(ItemInstance instance, HandSide side)
         {
-            GameObject prefab = instance.Definition.Prefab;
-            Transform anchor = AnchorOf(side);
-            if (GetHeld(side) != null || anchor == null || prefab == null || !prefab.TryGetComponent(out EquippableItem _)) return false;
+            if (!CanSpawnInHand(instance.Definition, side)) return false;
 
+            Transform anchor = AnchorOf(side);
             Item spawned = Item.Spawn(instance, anchor.position, anchor.rotation);
             return spawned != null && TryEquip(spawned.GetComponent<EquippableItem>(), side);
         }

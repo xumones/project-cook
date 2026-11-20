@@ -33,7 +33,7 @@
 
 ```
 Cinematics ─────► NPC, Quests, Dialogue, Player, Core
-UI ─────────────► Inventory, Items, Core
+UI ─────────────► Inventory, Items, Player, Core
 NPC ────────────► AI, Quests, Cooking, Inventory, Dialogue, Items, Core
 Quests ─────────► Cooking, Inventory, Dialogue, Items, Core
 Cooking ────────► Stations, Player, Items, Core
@@ -43,7 +43,7 @@ Dialogue ───────► Core
 Items, Player ──► Core
 Core               (ไม่รู้จักระบบเกมใดเลย)
 AI                 (ไม่รู้จักกล่องใดเลย แม้แต่ Core จึงยกไปใช้กับตัวละครอื่นได้)
-Editor ─────────► AI, Core (เครื่องมือใน Editor เท่านั้น)
+Editor ─────────► AI, Stations, Items, Core (เครื่องมือใน Editor เท่านั้น)
 Tests.EditMode ─► AI, Cinematics, Quests, Cooking, Inventory, Items, Core
 ```
 
@@ -68,15 +68,28 @@ Stations อ้าง AI เพื่อบอกว่าสถานีที�
 
   ชุด Dev เปิดตลอด
 - script อ่านปุ่มผ่าน `InputActionReference` + extension ใน Core ปุ่มในชุดที่ปิดอยู่จะอ่านได้ว่า "ไม่ได้กด" เอง
+- ปุ่ม F (`PlayerInteractor`): เป้าที่ทำได้อย่างเดียวทำทันทีตอนกด (ใช้งานมาก่อนหยิบ) เป้าที่ทำได้สองอย่าง (`IInteractionRedirect` เช่น กระทะบนเตา) แตะ = ใช้งานสิ่งที่มันเป็นส่วนอยู่, กดค้าง (`holdTime`) = หยิบ เป้าเล็งแสดง `AimHint.UseOrPickUp` พร้อมวงนับเวลา ของที่ใช้งานแล้วอยากรู้ว่าเล็งโดนชิ้นไหน implement `IAimedInteractable`
 
 ### ไอเทม
 - `ItemDefinitionSO` = ข้อมูลประจำชนิด ส่วน `ItemInstance` = **ตัวตนของไอเทมหนึ่งชิ้น** ที่ติดตัวไปทุกที่ (บนพื้น / ในมือ / ในที่เก็บ) เก็บ Flags (เช่น FoundOutside) และสถานะของ component ด้วยรหัสคงที่
 - `Item` (บน prefab) เป็นร่างในโลกของตัวตน ทำหน้าที่จดสถานะ (`Capture`) และคืนสถานะ (`Restore`) ให้ component ที่ implement `ISavableState`
-- ความสามารถของไอเทมมาจาก component: `StorableItem` (เก็บเข้ากระเป๋าได้), `EquippableItem` (ถือได้), `BagItem` (สวมได้) ส่วน `ItemDefinitionSO.IsStorable` บอกจากข้อมูลว่าชนิดนี้เก็บได้ไหม
+- ความสามารถของไอเทมมาจาก component: `StorableItem` (เก็บเข้ากระเป๋าได้), `EquippableItem` (ถือได้), `BagItem` (สวมได้) ส่วน `ItemDefinitionSO.IsStorable` / `IsHoldable` บอกจากข้อมูลว่าชนิดนี้เก็บได้ไหม ถือได้ไหม ของชิ้นเดียวเป็นได้ทั้งสองแบบ
 - ไอเทมอยู่ได้ 3 ที่ (`ItemLocation`): บนพื้น / ในมือ / ในภาชนะที่เป็นเจ้าของ (ภาชนะเป็นคน save และพาไปด้วย)
 - เอาไอเทมออกจากฉากผ่าน `Item.Despawn` และย้ายฉากผ่าน `Item.MoveToScene` เท่านั้น ทั้งสองพาของข้างในไปด้วย
-- `PlayerItemTransfer` เป็นทางเดียวที่ของย้ายระหว่างโลกกับตัวผู้เล่น รวมถึงย้ายของในมือเข้าที่เก็บ (`StoreFromHand`) และคืนของให้ผู้เล่น (`GiveBack`: กระเป๋า → มือที่ว่าง → พื้นตรงหน้า)
+- `PlayerItemTransfer` เป็นทางเดียวที่ของย้ายระหว่างโลกกับตัวผู้เล่น (กลไก): กด F = เข้ากระเป๋าก่อน เต็มแล้วจึงถือ, ทิ้ง = โยนตามฟิสิกส์จากหน้าตัวไปทางที่กล้องหัน ไม่คำนวณจุดตก, ขึ้นมือจากที่เก็บ (มือไม่ว่าง = ของในมือเข้าไปแทนที่), คืนของให้ผู้เล่น (`GiveBack`: กระเป๋า → มือที่ว่าง → ตกตรงตัว)
+- คำสั่งของผู้เล่น (ถือ เก็บ สวมกระเป๋า ทิ้ง) อยู่ที่ `ItemActions` (`PlayerItemTransfer.Actions`) ที่เดียว แต่ละคำสั่งมี "ทำได้ไหม" กับ "ลงมือ" และรับของจากที่ไหนก็ได้ผ่าน `ItemSource` (ที่เก็บ / มือ / กระเป๋าที่สวม) การลาก เมนูคลิกขวา และปุ่มลัดในอนาคตเรียกชุดเดียวกัน ห้าม UI เรียกกลไกใน `PlayerItemTransfer` ตรง
+- หน้าต่างกระเป๋า: ปลายทางของการลากทุกชนิด (ตาราง ช่องมือ ช่องกระเป๋า ช่องทิ้งของ) implement `IItemDropTarget` ตัวคุมการลากไม่รู้ว่าปลายทางคืออะไร ปล่อยตรงที่ไม่มีปลายทาง = ไม่เกิดอะไร ทิ้งของต้องลากไปช่องทิ้ง เมนูคลิกขวา (`ItemContextMenu`) แสดงเฉพาะตัวเลือกที่ทำได้ตอนนี้จาก `ItemActions.CollectOptions`
+- โน้ตเควสยังแปะกระดานไม่ได้ (`IPlacementReceiver` ไม่มีคนเรียกแล้ว) รอแก้พร้อมกระดานเควส
 - `EquipmentManager` ถือของสองมือ เลือกมือได้ และสลับมือได้ (`SwapHands`) ตอนย้ายมือไม่เริ่มสถานะถือใหม่ ค่าฟิสิกส์และ Layer เดิมจึงไม่ถูกจดทับ
+
+### จุดวาง (Placement)
+- ทุกที่ที่ต้องวางของให้ตรงจุด (ที่วางจาน ในกระทะ บนจาน และปริศนาในอนาคต) ใช้ `PlacementPoint` ตัวเดียว เลือกชนิด: `Exact` = ชิ้นเดียว ลงตรงท่าของจุด, `Loose` = หลายชิ้น ยิงเส้นหาผิวจริงแล้วเกิดเหนือผิวนิดเดียวให้ตกลงเอง
+- รับของตามป้าย `ItemTagSO` บน `ItemDefinitionSO` ไม่ใช่ตามชนิดไอเทม จุดที่ไม่ตั้งป้ายไม่รับอะไรเลย ว่างหรือไม่เช็คจากฟิสิกส์ทุกครั้ง ไม่จำไว้
+- จุดวางแค่บอกตำแหน่ง คนสร้างของลงฉากคือ `PlayerItemTransfer` และคำสั่ง "วาง" อยู่ใน `ItemActions` เหมือนคำสั่งอื่น
+- เครื่องหมายบนจอ (`PlacementMarkerLayer` / `PlacementMarkerView`) ขึ้นเฉพาะตอนลากของในโหมดสถานี จุดนอกสถานีต้องกด F เข้าก่อน
+- ผิวรับของที่บาง (ก้นกระทะ) ต้องให้ของเกิดใกล้ผิว (`dropHeight` เล็ก) และวัตถุดิบใช้ `ContinuousSpeculative` เพราะกระทะเป็น kinematic ที่ขยับได้
+- ภาชนะที่เป็นไอเทม (กระทะ) ใช้ `SeatedCollider`: วางบนจุด `Exact` ที่รับมัน = ดูดเข้าท่าของจุด ล็อกนิ่ง ใช้ MeshCollider ผิวโมเดล + วัสดุน้ำมัน (Unity ให้ collider เว้าอยู่ได้แค่กับของที่ล็อกนิ่ง), อยู่ที่อื่น = ตกได้ ใช้กล่องหยาบ ระหว่างวางบนจุดนับเป็นส่วนของสถานีเจ้าของจุด
+- หัวเตา (`StoveBurner`) และสถานีย่อย (`SubStation.seat`) ถามจุดวางทุกครั้งว่ามีอะไรวางอยู่ ไม่ผูกภาชนะตายตัว ภาชนะที่มีของอยู่เก็บเข้ากระเป๋าไม่ได้
 
 ### ที่เก็บ (Grid inventory)
 - `ItemStorage` → `ItemGrid` → `InventoryItem` (ตำแหน่ง + ตัวตน) เป็น class ธรรมดาทั้งหมด ส่วน UI แค่ฟัง event `Changed`
@@ -107,6 +120,8 @@ Stations อ้าง AI เพื่อบอกว่าสถานีที�
 - จุดที่ผู้เล่นเข้าไปใช้งานแล้วกล้องล็อก (เตา, PrepStation, เครื่องเล่นแผ่น) ใช้ `Station` หรือ subclass ของมัน (`MainStation` มีสถานีย่อยได้) ห้าม copy ตรรกะกล้อง / โหมด / ปุ่มออกไปเขียนซ้ำ
 - ของที่เปิด/ปิดตามการเข้า-ออก (UI, controller, เสียง) ทำเป็น `IStationModule` แล้ววางเป็นลูกของสถานี `Station` จะเก็บเองโดยไม่ต้องรู้จักมันโดยตรง
 - UI ของสถานีมี Canvas ของตัวเองอยู่ใต้สถานี (เช่น `Discplayer/DiscPlayerCanvas`) เพราะ object อ้างข้ามฉากไม่ได้
+- กด F เข้าสถานีได้จาก collider ใดก็ได้ใต้สถานีที่อยู่ใน layer ที่เล็งได้ ตัวสถานีควรมีกล่องเล็งของตัวเอง (เช่น `stove/EntryCollider`) ไม่ใช่ให้ผู้เล่นหาปุ่มเล็กๆ
+- ช่องโปร่ง (`panelHole` บน `Station` และ `SubStation`, สัดส่วนจอ 0–1) คือที่ที่หน้าจอกระเป๋าเปิดให้มองเห็นสถานี จัดกล้องของสถานีให้จุดวางทุกจุดอยู่ในช่อง เลือกสถานีแล้ว Scene view จะวาดกรอบช่องและจุดเขียว/แดง การคำนวณอยู่ใน `StationView` (คิดที่ 16:9)
 
 ### ช่องข่าวกลาง
 - `MessageBus<T>` ใช้ประกาศว่า "เกิดอะไรขึ้น" ข่าวที่มีตอนนี้: `ItemCollected`, `DialogueStarted`, `DialogueBeatStarted`, `DialogueOptionSelected`, `DialogueEnded`, `WorldEventTriggered`, `QuestStarted`, `QuestCompleted` ส่วนการสั่งให้ทำอะไร ให้เรียกเมธอดตรงๆ
@@ -250,6 +265,7 @@ Sensor ──► AgentMemory ──► GoalSelector ──► GoalPlanner ──
 - `DynamicFontSaveCleaner`: ล้างตัวอักษรที่ฟอนต์ TMP แบบ Dynamic สร้างระหว่างใช้งานก่อนบันทึก ไฟล์ฟอนต์จึงไม่เปลี่ยนใน git
 - test: Window → General → Test Runner → EditMode (ครอบคลุม grid, กฎที่เก็บ, สถานะไอเทม, เควส, save, รูปแบบไฟล์ save, การซ้อนโหมด, การทำอาหาร, คิว cutscene และทุกชั้นของ AI) รันเฉพาะ assembly `ProjectCook.Tests.EditMode` เพื่อข้ามเทสตัวอย่างของ package
 - **Window → Project Cook → Agent Debug**: ดูและทดสอบ AI ของตัวละคร (ดูหัวข้อ AI ของตัวละคร)
+- **Project Cook → Validate Project** (`Editor/ProjectValidator`): ตรวจรหัสว่างหรือซ้ำ (ไอเทม เควส NPC cutscene meter), รหัสที่อ้างถึงแต่ไม่มีใครส่ง (เหตุการณ์ NPC เควส จุดเกิดของประตู), ไอเทมที่ไม่มี prefab, ป้ายที่ไม่มีใครใช้, component ที่ script หาย, สถานีที่ไม่มี collider ให้เล็ง และจุดวางที่ไม่ตั้งป้ายหรือหลุดช่องโปร่ง ผลขึ้นใน Console คลิกแล้วไปที่ต้นเหตุ ไม่แก้อะไรเอง จุดวางกับช่องโปร่งตรวจเฉพาะฉากที่เปิดอยู่ รันก่อน commit ทุกครั้งที่แก้ข้อมูลเกม
 - **ไฟล์ `.asset` แบบ binary** (เช่น TerrainData ซึ่งเป็น binary แม้ตั้ง Force Text) ต้องอยู่ในรายการ `binary` ของ `.gitattributes` ไม่งั้น git แปลงตัวขึ้นบรรทัดใหม่จนไฟล์พัง ตอนนี้มี `LightingData.asset` กับ `*Terrain*.asset` ไฟล์ binary ชื่ออื่นต้องเพิ่มเอง
 
 ## 7. ที่ยังไม่ทำ (ตั้งใจเลื่อนไว้)

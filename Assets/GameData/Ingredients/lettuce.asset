@@ -24,6 +24,8 @@ MonoBehaviour:
     m_LocalVariables: []
   prefab: {fileID: 3665548752850000808, guid: 8e46261ecd4609e47815f73d51d71229, type: 3}
   gridSize: {x: 1, y: 1}
+  tags:
+  - {fileID: 11400000, guid: 679809da2ef33bd4f9055de364af7125, type: 2}
   price: 5
   isTwoSidedCooking: 0
   cookTime: 40

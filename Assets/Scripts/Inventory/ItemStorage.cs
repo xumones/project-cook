@@ -78,14 +78,10 @@ namespace ProjectCook.Inventory
         /// <summary>วางของลงที่ว่างแรกตามลำดับตาราง คืน false ถ้าเต็มทุกตาราง</summary>
         public bool TryAdd(InventoryItem item)
         {
-            foreach (ItemGrid grid in grids)
-            {
-                if (!grid.TryAdd(item)) continue;
+            if (!TryAddWithoutNotify(item)) return false;
 
-                Changed?.Invoke();
-                return true;
-            }
-            return false;
+            Changed?.Invoke();
+            return true;
         }
 
         /// <summary>วางของที่ยังไม่อยู่ในที่เก็บไหนลงตำแหน่งที่ระบุ ผู้เรียกเช็คกฎของที่เก็บเอง</summary>
@@ -175,6 +171,37 @@ namespace ProjectCook.Inventory
             from.rules?.OnReleased(item);
             from.Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>เอา outgoing ออกแล้วใส่ incoming แทน ลองที่เดิมของ outgoing ก่อน แล้วจึงที่ว่างแรก ไม่มีที่ = ทุกอย่างอยู่ที่เดิม ผู้เรียกเช็คว่ารับ incoming ได้เอง</summary>
+        // ใช้ตอนสลับของในที่เก็บกับของในมือ ช่องที่ outgoing เคยใช้จึงนับเป็นที่ว่าง
+        public bool TryReplace(InventoryItem outgoing, InventoryItem incoming)
+        {
+            ItemGrid source = GridOf(outgoing);
+            if (source == null || !CanRelease(outgoing)) return false;
+
+            Vector2Int position = outgoing.Position;
+            bool rotated = outgoing.IsRotated;
+            source.Remove(outgoing);
+
+            if (!source.TryPlace(incoming, position, false) && !source.TryPlace(incoming, position, true) && !TryAddWithoutNotify(incoming))
+            {
+                source.TryPlace(outgoing, position, rotated);
+                return false;
+            }
+
+            rules?.OnReleased(outgoing);
+            Changed?.Invoke();
+            return true;
+        }
+
+        private bool TryAddWithoutNotify(InventoryItem item)
+        {
+            foreach (ItemGrid grid in grids)
+            {
+                if (grid.TryAdd(item)) return true;
+            }
+            return false;
         }
 
         private ItemGrid GridOf(InventoryItem item)

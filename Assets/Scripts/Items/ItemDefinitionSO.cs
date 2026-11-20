@@ -22,6 +22,10 @@ namespace ProjectCook.Items
         [Min(1)]
         [SerializeField] private Vector2Int gridSize = Vector2Int.one;
 
+        [Header("Placement")]
+        [Tooltip("ป้ายความสามารถ จุดวางรับของตามป้ายเหล่านี้ (เช่น วัตถุดิบลงกระทะ จานลงที่วางจาน)")]
+        [SerializeField] private ItemTagSO[] tags;
+
         [Header("Shop")]
         [Tooltip("ราคาซื้อจากร้าน")]
         [Min(0)]
@@ -35,6 +39,11 @@ namespace ProjectCook.Items
 
         /// <summary>เก็บเข้าที่เก็บทั่วไปได้ (prefab มี StorableItem) ของที่ถือได้อย่างเดียว เช่นจาน เป็น false</summary>
         public bool IsStorable => prefab != null && prefab.TryGetComponent(out StorableItem _);
+
+        /// <summary>ถือเข้ามือได้ (prefab มี EquippableItem) ของชิ้นเดียวเป็นได้ทั้งเก็บได้และถือได้</summary>
+        public bool IsHoldable => prefab != null && prefab.TryGetComponent(out EquippableItem _);
+
+        public bool HasTag(ItemTagSO tag) => tag != null && tags != null && System.Array.IndexOf(tags, tag) >= 0;
 
         /// <summary>ชื่อตามภาษาที่เลือกอยู่ ยังไม่ได้ตั้งชื่อ = ใช้รหัสแทน</summary>
         public string GetDisplayName() =>

@@ -23,6 +23,20 @@ namespace ProjectCook.Stations
             }
         }
 
+        /// <summary>เก็บทุกโมดูลบนของชิ้นหนึ่งที่ไม่ได้เป็นลูกของเจ้าของ (เช่น กระทะที่วางอยู่บนหัวเตา) แทนชุดเดิม</summary>
+        public void CollectAll(Component root)
+        {
+            modules.Clear();
+            if (root == null) return;
+
+            foreach (IStationModule module in root.GetComponentsInChildren<IStationModule>(true))
+            {
+                Add(module);
+            }
+        }
+
+        public void Clear() => modules.Clear();
+
         public void EnterAll()
         {
             for (int i = 0; i < modules.Count; i++)

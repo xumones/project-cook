@@ -6,7 +6,10 @@ namespace ProjectCook.Core
         None,
         Talk,
         Use,
-        PickUp
+        PickUp,
+
+        /// <summary>แตะ = ใช้งานสิ่งที่มันเป็นส่วนอยู่ กดค้าง = หยิบ (ของที่วางบนจุดของสถานี)</summary>
+        UseOrPickUp
     }
 
     /// <summary>เป้าที่บอกได้ว่าตอนนี้เล็งแล้วจะทำอะไรได้ คืนค่าตามสถานะปัจจุบัน</summary>

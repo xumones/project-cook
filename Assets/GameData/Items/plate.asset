@@ -24,6 +24,8 @@ MonoBehaviour:
     m_LocalVariables: []
   prefab: {fileID: 1155482338569503706, guid: 587c4549e25bb0246b1a348bd2c819bc, type: 3}
   gridSize: {x: 2, y: 2}
+  tags:
+  - {fileID: 11400000, guid: 7ddedf2395f157a44af842d122301858, type: 2}
   price: 0
   references:
     version: 2
