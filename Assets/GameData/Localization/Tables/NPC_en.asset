@@ -420,6 +420,14 @@ MonoBehaviour:
     m_Localized: A familiar face
     m_Metadata:
       m_Items: []
+  - m_Id: 22897602195431424
+    m_Localized: 'Disc: Forever Ago'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22897602291900416
+    m_Localized: 'Disc: Aris'
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

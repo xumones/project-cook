@@ -1,16 +1,14 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
+using ProjectCook.Inventory;
+using ProjectCook.Music;
 
 namespace ProjectCook.Stations
 {
-    /// <summary>เครื่องเล่นแผ่นในฉาก เป็นเจ้าของ BGM: เล่น/หยุด/สลับแผ่น และเปลี่ยนเสียงเป็น 2D ระหว่างผู้เล่นใช้งานอยู่</summary>
-    [RequireComponent(typeof(AudioSource))]
+    /// <summary>เครื่องเล่นของห้องสะสมเพลง: เล่นเพลงในคลัง ได้ยินเฉพาะในระยะ และเป็นที่ใส่แผ่นเข้าคลัง ระหว่างใช้งานเสียงเป็น 2D</summary>
+    // เป็น prefab ครบในตัว ไม่อ้างของในฉาก ย้ายไปฉากไหนก็ใช้ได้ ระยะที่ได้ยินตั้งที่ AudioSource
+    [RequireComponent(typeof(AudioSource), typeof(MusicSpeaker))]
     public class DiscPlayer : MonoBehaviour, IStationModule
     {
-        [Header("Discs")]
-        [Tooltip("แผ่นทั้งหมดที่เครื่องนี้มี ใบแรกเล่นตอนเริ่มเกม")]
-        [SerializeField] private List<DiscSO> discs = new List<DiscSO>();
         [SerializeField] private bool playOnStart = true;
 
         [Header("Spatial Blend")]
@@ -18,43 +16,30 @@ namespace ProjectCook.Stations
         [SerializeField] private float blendDuration = 0.3f;
 
         private AudioSource source;
-        private int currentIndex;
-        private bool isPaused;
 
         // ค่า 3D เดิมจาก Inspector ใช้เป็นปลายทางตอนออกจากสถานี
         private float worldSpatialBlend;
         private float targetSpatialBlend;
 
-        /// <summary>แจ้งเมื่อแผ่นเปลี่ยนหรือสถานะเล่น/หยุดเปลี่ยน</summary>
-        public event Action StateChanged;
+        private MusicPlayback playback;
 
-        public DiscSO CurrentDisc => discs.Count > 0 ? discs[currentIndex] : null;
-        public int DiscCount => discs.Count;
-        public bool IsPlaying => source.isPlaying;
+        // สร้างตอนถูกถามครั้งแรก ไม่ต้องสนว่า Start ของใครมาก่อน คลังอยู่ใน Core ซึ่งพร้อมแล้วก่อน Start
+        public MusicPlayback Playback => playback ??= new MusicPlayback(MusicLibrary.Instance.Collection.Discs);
+
+        public MusicSpeaker Speaker { get; private set; }
 
         private void Awake()
         {
             source = GetComponent<AudioSource>();
-            source.loop = true;
-            source.playOnAwake = false;
-
+            Speaker = GetComponent<MusicSpeaker>();
             worldSpatialBlend = source.spatialBlend;
             targetSpatialBlend = worldSpatialBlend;
         }
 
         private void Start()
         {
-            if (discs.Count == 0)
-            {
-                Debug.LogWarning($"[DiscPlayer] {name} ไม่มีแผ่นเลย จะไม่มีเพลงเล่น", this);
-                return;
-            }
-
-            LoadDisc(0);
-            if (playOnStart)
-            {
-                source.Play();
-            }
+            Speaker.Bind(Playback);
+            if (playOnStart) Playback.TogglePlay();
         }
 
         private void Update()
@@ -65,53 +50,11 @@ namespace ProjectCook.Stations
             source.spatialBlend = Mathf.MoveTowards(source.spatialBlend, targetSpatialBlend, step);
         }
 
-        public void TogglePlayPause()
-        {
-            if (CurrentDisc == null) return;
+        /// <summary>แผ่นใหม่ที่ผู้เล่นพกมาและใส่ได้</summary>
+        public int CountNewDiscs() => MusicLibrary.Instance.Collection.CountNewIn(PlayerInventory.Instance.Storage);
 
-            if (source.isPlaying)
-            {
-                source.Pause();
-                isPaused = true;
-            }
-            else if (isPaused)
-            {
-                source.UnPause();
-                isPaused = false;
-            }
-            else
-            {
-                source.Play();
-            }
-
-            StateChanged?.Invoke();
-        }
-
-        public void Next() => Skip(1);
-
-        public void Previous() => Skip(-1);
-
-        private void Skip(int direction)
-        {
-            if (discs.Count < 2) return;
-
-            bool wasPlaying = source.isPlaying;
-            LoadDisc((currentIndex + direction + discs.Count) % discs.Count);
-            if (wasPlaying)
-            {
-                source.Play();
-            }
-
-            StateChanged?.Invoke();
-        }
-
-        private void LoadDisc(int index)
-        {
-            currentIndex = index;
-            isPaused = false;
-            source.Stop();
-            source.clip = discs[index] != null ? discs[index].Clip : null;
-        }
+        /// <summary>ใส่แผ่นใหม่ทั้งหมดที่พกมาเข้าคลัง ใส่แล้วเอาออกไม่ได้</summary>
+        public void InsertNewDiscs() => MusicLibrary.Instance.Collection.TakeNewFrom(PlayerInventory.Instance.Storage);
 
         public void OnStationEnter()
         {

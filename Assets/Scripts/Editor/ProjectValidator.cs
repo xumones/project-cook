@@ -8,9 +8,9 @@ using ProjectCook.Stations;
 
 namespace ProjectCook.Editor
 {
-    /// <summary>ตรวจข้อมูลทั้งโปรเจกต์ที่พังแบบเงียบๆ: รหัสว่างหรือซ้ำ รหัสที่อ้างถึงแต่ไม่มีใครส่ง ช่องที่ต้องมีแต่ว่าง script ที่หาย และจุดวางที่หลุดช่องโปร่ง</summary>
+    /// <summary>ตรวจข้อมูลทั้งโปรเจกต์ที่พังแบบเงียบๆ: รหัสว่างหรือซ้ำ รหัสที่อ้างถึงแต่ไม่มีใครส่ง ช่องที่ต้องมีแต่ว่าง script ที่หาย จุดวางและสถานีที่ตั้งไม่ครบ</summary>
     // อ่านช่อง private ผ่าน SerializedObject และอ่านฉากจากไฟล์ตรงๆ จึงไม่ต้องเปิดฉากและไม่แก้อะไรเลย
-    // จุดวางกับช่องโปร่งต้องใช้ตำแหน่งจริง จึงตรวจเฉพาะฉากที่เปิดอยู่
+    // จุดวางกับสถานีตรวจเฉพาะฉากที่เปิดอยู่
     internal static class ProjectValidator
     {
         private const string LogTag = "[ProjectValidator]";
@@ -40,8 +40,8 @@ namespace ProjectCook.Editor
                 Debug.LogWarning($"{LogTag} {problem.Message}", problem.Context);
             }
             Debug.Log(problems.Count == 0
-                ? $"{LogTag} ไม่พบปัญหา (จุดวางและช่องโปร่งตรวจเฉพาะฉากที่เปิดอยู่)"
-                : $"{LogTag} พบ {problems.Count} ปัญหา (จุดวางและช่องโปร่งตรวจเฉพาะฉากที่เปิดอยู่)");
+                ? $"{LogTag} ไม่พบปัญหา (จุดวางและสถานีตรวจเฉพาะฉากที่เปิดอยู่)"
+                : $"{LogTag} พบ {problems.Count} ปัญหา (จุดวางและสถานีตรวจเฉพาะฉากที่เปิดอยู่)");
         }
 
         // ---------- รหัส ----------
@@ -146,7 +146,7 @@ namespace ProjectCook.Editor
             }
         }
 
-        // ---------- ฉากที่เปิดอยู่: จุดวางและช่องโปร่ง ----------
+        // ---------- ฉากที่เปิดอยู่: จุดวางและสถานี ----------
 
         private static void CheckOpenScenes(List<Problem> problems)
         {
@@ -156,29 +156,13 @@ namespace ProjectCook.Editor
                 if (accepts.arraySize == 0) Add(problems, $"จุดวาง {PathOf(point.transform)} ไม่ได้ตั้งป้ายที่รับ จะไม่รับอะไรเลย", point);
             }
 
+            // สถานีที่มีจุดวาง (กระทะ) เข้าได้จากของบนจุด ไม่ต้องมี collider ของตัวเอง
             foreach (Station station in Object.FindObjectsByType<Station>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (station.GetComponentsInChildren<Collider>(true).Length == 0) Add(problems, $"สถานี {station.name} ไม่มี collider ให้เล็ง กด F เข้าไม่ได้", station);
-                CheckHole(station.name, station.StationCamera, station.PanelHole, station.GetComponentsInChildren<PlacementPoint>(true), station, problems);
-            }
-
-            foreach (SubStation subStation in Object.FindObjectsByType<SubStation>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                CheckHole(subStation.name, subStation.ViewCamera, subStation.PanelHole, subStation.PlacementPoints(), subStation, problems);
-            }
-        }
-
-        private static void CheckHole(string owner, Unity.Cinemachine.CinemachineCamera camera, Rect hole, IEnumerable<PlacementPoint> points, Object context, List<Problem> problems)
-        {
-            if (camera == null)
-            {
-                Add(problems, $"สถานี {owner} ไม่มีกล้อง", context);
-                return;
-            }
-
-            foreach (PlacementPoint point in points)
-            {
-                if (!StationView.IsInsideHole(camera, hole, point.transform.position)) Add(problems, $"จุดวาง {PathOf(point.transform)} หลุดช่องโปร่งของ {owner} ผู้เล่นจะลากของไปวางไม่ได้", point);
+                var data = new SerializedObject(station);
+                bool hasSeat = data.FindProperty("seat").objectReferenceValue != null;
+                if (!hasSeat && station.GetComponentsInChildren<Collider>(true).Length == 0) Add(problems, $"สถานี {station.name} ไม่มี collider ให้เล็ง กด F เข้าไม่ได้", station);
+                if (data.FindProperty("stationCamera").objectReferenceValue == null) Add(problems, $"สถานี {station.name} ไม่มีกล้อง", station);
             }
         }
 

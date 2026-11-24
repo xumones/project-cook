@@ -11,6 +11,9 @@ namespace ProjectCook.Inventory
         [Tooltip("ชื่อบนหัวหน้าต่าง")]
         [SerializeField] private string title = "SHOP";
 
+        [Tooltip("prefab ของ panel ร้าน (PanelView + StorageView) ว่าง = panel ตั้งต้นของหน้าจอกระเป๋า")]
+        [SerializeField] private GameObject panelPrefab;
+
         [Tooltip("ของที่ขาย เรียงตามลำดับที่วางในร้าน ราคามาจากข้อมูลไอเทม")]
         [SerializeField] private List<ItemDefinitionSO> stock = new List<ItemDefinitionSO>();
 
@@ -27,7 +30,7 @@ namespace ProjectCook.Inventory
             Restock();
         }
 
-        public void Open() => storage.RequestOpen(title);
+        public void Open() => storage.RequestOpen(title, panelPrefab: panelPrefab);
 
         public bool CanRelease(InventoryItem item) =>
             PlayerWallet.Instance != null && PlayerWallet.Instance.CanAfford(PriceOf(item));

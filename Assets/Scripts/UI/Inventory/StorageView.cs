@@ -12,7 +12,7 @@ namespace ProjectCook.UI
         [Tooltip("ต้นแบบตาราง (ปิดไว้) ถูกคัดลอกหนึ่งชุดต่อหนึ่งตาราง")]
         [SerializeField] private ItemGridView gridTemplate;
 
-        [Tooltip("หัวข้อของส่วนนี้ ซ่อนพร้อมกันตอนไม่มีตาราง")]
+        [Tooltip("หัวข้อของส่วนนี้ ซ่อนพร้อมกันตอนไม่มีตาราง ว่างได้ (panel ที่มีชื่อบนหัวอยู่แล้ว)")]
         [SerializeField] private GameObject title;
 
         private readonly List<ItemGridView> views = new List<ItemGridView>();
@@ -44,7 +44,7 @@ namespace ProjectCook.UI
             // เปิดก่อนสร้างตาราง Awake ของตารางใหม่จะได้ทำงานทันที
             bool visible = grids.Count > 0;
             gameObject.SetActive(visible);
-            title.SetActive(visible);
+            if (title != null) title.SetActive(visible);
 
             Vector2 extent = Vector2.zero;
             foreach (ItemGrid grid in grids)

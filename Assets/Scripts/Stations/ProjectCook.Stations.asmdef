@@ -4,7 +4,9 @@
     "references": [
         "ProjectCook.AI",
         "ProjectCook.Core",
+        "ProjectCook.Inventory",
         "ProjectCook.Items",
+        "ProjectCook.Music",
         "ProjectCook.Player",
         "Unity.InputSystem",
         "Unity.Cinemachine",

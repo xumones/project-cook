@@ -69,7 +69,7 @@ namespace ProjectCook.Player
             IInteractable interactable = target.GetComponentInParent<IInteractable>();
             if (interactable != null)
             {
-                Use(interactable, target);
+                interactable.Interact();
                 return;
             }
 
@@ -109,15 +109,8 @@ namespace ProjectCook.Player
             }
 
             // ปล่อยก่อนครบเวลา = แตะ
-            Collider tapped = pending;
             pending = null;
-            Use(pendingUse, tapped);
-        }
-
-        private static void Use(IInteractable interactable, Collider aimed)
-        {
-            if (interactable is IAimedInteractable aimedInteractable) aimedInteractable.Interact(aimed);
-            else interactable.Interact();
+            pendingUse.Interact();
         }
     }
 }

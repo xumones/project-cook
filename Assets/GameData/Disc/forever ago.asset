@@ -12,6 +12,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0d4b0179d4a1b04b846b5c629e4955e, type: 3}
   m_Name: forever ago
   m_EditorClassIdentifier: ProjectCook.Stations::ProjectCook.Stations.DiscSO
-  title: -----forever ago-----
+  itemId: disc_forever_ago
+  displayName:
+    m_TableReference:
+      m_TableCollectionName: GUID:67d75f3915da58d41a1d291f85b93990
+    m_TableEntryReference:
+      m_KeyId: 22897602195431424
+      m_Key: 
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  prefab: {fileID: 1986057088016015835, guid: 76ca6548ecea0b940b80486a2e5eba95, type: 3}
+  gridSize: {x: 1, y: 1}
+  tags: []
+  price: 0
+  title: forever ago
   clip: {fileID: 8300000, guid: b195ae8862160bb489f08607c47a0b58, type: 3}
   cover: {fileID: 21300000, guid: 03287b65354437f448cfd7d5e35dc1c1, type: 3}
+  references:
+    version: 2
+    RefIds: []

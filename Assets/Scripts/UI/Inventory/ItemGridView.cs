@@ -2,25 +2,29 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using ProjectCook.Inventory;
 
 namespace ProjectCook.UI
 {
     /// <summary>วาดตารางกระเป๋าหนึ่งตาราง แปลงตำแหน่งเมาส์เป็นช่อง และเป็นปลายทางของการลาก การลากและคลิกของส่งต่อให้ ItemDragController</summary>
-    // ต้องมี Graphic ที่ Raycast Target เต็มพื้นที่ตาราง ไม่งั้นเมาส์ตรงช่องว่างระหว่างช่องจะไม่นับว่าอยู่บนตาราง
+    // ช่องในตารางเดียวกันชิดกัน แบ่งด้วยเส้นบาง ตารางแยกกันมีกรอบของตัวเอง ผู้เล่นจะเห็นว่าช่องไหนต่อกันใส่ของใหญ่ได้
+    // ต้องมี Graphic ที่ Raycast Target เต็มพื้นที่ตาราง
     [RequireComponent(typeof(RectTransform))]
     public class ItemGridView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IItemDropTarget
     {
         [Header("Templates")]
-        [Tooltip("ช่องพื้นหลังหนึ่งช่อง (ปิดไว้) ถูกคัดลอกตามจำนวนช่องของตาราง")]
-        [SerializeField] private RectTransform cellTemplate;
+        [Tooltip("เส้นแบ่งช่อง: Image แบบ Tiled เต็มตาราง ภาพหนึ่งแผ่น = หนึ่งช่อง")]
+        [SerializeField] private Image cellLines;
 
         [Tooltip("กล่องของหนึ่งชิ้น (ปิดไว้) ต้องมีข้อความ TMP เป็นลูกไว้แสดงชื่อไอเทม")]
         [SerializeField] private RectTransform itemTemplate;
 
+        [Tooltip("ชั้นที่วางกล่องของ เต็มตาราง อยู่ใต้กรอบ กรอบจะทับขอบของที่ชิดขอบตารางเสมอ")]
+        [SerializeField] private RectTransform itemLayer;
+
         [Header("Layout")]
         [SerializeField] private float cellSize = 64f;
-        [SerializeField] private float spacing = 4f;
 
         private ItemGrid grid;
         private readonly List<RectTransform> itemViews = new List<RectTransform>();
@@ -32,8 +36,8 @@ namespace ProjectCook.UI
         /// <summary>ที่เก็บที่ตารางนี้เป็นส่วนหนึ่ง</summary>
         public ItemStorage Storage { get; private set; }
 
-        /// <summary>ระยะจากช่องหนึ่งถึงช่องถัดไป (ขนาดช่องรวมช่องว่าง)</summary>
-        public float Step => cellSize + spacing;
+        /// <summary>ระยะจากช่องหนึ่งถึงช่องถัดไป</summary>
+        public float Step => cellSize;
 
         private void Awake()
         {
@@ -41,22 +45,14 @@ namespace ProjectCook.UI
             screen = GetComponentInParent<InventoryScreen>();
         }
 
+        // ตารางที่สร้างตอนหน้าจอปิดอยู่ยังหา Canvas ไม่เจอ จึงคำนวณซ้ำตอนเปิด
+        private void OnEnable() => FitLinesToCells();
+
         public void Bind(ItemStorage owner, ItemGrid target)
         {
             Storage = owner;
             grid = target;
             ((RectTransform)transform).sizeDelta = SpanOf(grid.Size);
-
-            for (int y = 0; y < grid.Size.y; y++)
-            {
-                for (int x = 0; x < grid.Size.x; x++)
-                {
-                    RectTransform cell = Instantiate(cellTemplate, transform);
-                    cell.gameObject.SetActive(true);
-                    Place(cell, new Vector2Int(x, y), Vector2Int.one);
-                }
-            }
-
             Refresh();
         }
 
@@ -79,6 +75,15 @@ namespace ProjectCook.UI
             }
         }
 
+        // ภาพเส้นหนึ่งแผ่นต้องยาวเท่าหนึ่งช่องพอดี ไม่ว่าภาพจะกี่พิกเซล
+        private void FitLinesToCells()
+        {
+            if (cellLines == null || cellLines.sprite == null || cellLines.canvas == null) return;
+
+            Sprite tile = cellLines.sprite;
+            cellLines.pixelsPerUnitMultiplier = tile.rect.width * cellLines.canvas.referencePixelsPerUnit / (tile.pixelsPerUnit * cellSize);
+        }
+
         // ของที่ต้องจ่ายเงินถึงจะเอาออกได้ (ของในร้าน) แสดงราคาใต้ชื่อ
         private string LabelOf(InventoryItem item)
         {
@@ -87,12 +92,11 @@ namespace ProjectCook.UI
             return price > 0 ? $"{name}\n${price}" : name;
         }
 
-        // กล่องของถูกสร้างหลังช่องพื้นหลังเสมอ จึงวาดทับช่องโดยไม่ต้องจัดลำดับเอง
         private RectTransform GetItemView(int index)
         {
             if (index < itemViews.Count) return itemViews[index];
 
-            RectTransform view = Instantiate(itemTemplate, transform);
+            RectTransform view = Instantiate(itemTemplate, itemLayer);
             itemViews.Add(view);
             return view;
         }
@@ -167,8 +171,7 @@ namespace ProjectCook.UI
             return transform.TransformPoint(new Vector3(rect.xMin + cell.x * Step, rect.yMax - cell.y * Step, 0f));
         }
 
-        public Vector2 SpanOf(Vector2Int cells) =>
-            new Vector2(cells.x * Step - spacing, cells.y * Step - spacing);
+        public Vector2 SpanOf(Vector2Int cells) => (Vector2)cells * cellSize;
 
         // จุดบนตารางวัดจากมุมซ้ายบน x ไปทางขวา y ลงล่าง ให้ตรงกับพิกัดช่องของ ItemGrid
         private bool TryGetGridPoint(Vector2 screenPosition, Camera eventCamera, out Vector2 point)

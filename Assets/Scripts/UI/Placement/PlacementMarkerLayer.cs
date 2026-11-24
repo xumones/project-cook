@@ -1,21 +1,26 @@
 using System.Collections.Generic;
 using UnityEngine;
-using ProjectCook.Core;
+using UnityEngine.Serialization;
+using ProjectCook.Inventory;
 using ProjectCook.Items;
 
 namespace ProjectCook.UI
 {
-    /// <summary>แสดงเครื่องหมายของจุดวางที่อยู่ในภาพ เฉพาะตอนลากของอยู่และอยู่ในสถานี จุดนอกสถานีต้องกด F เข้าก่อน</summary>
+    /// <summary>แสดงเครื่องหมายของจุดวางที่มือผู้เล่นเอื้อมถึง (PlayerReach) ในหน้าต่างมุมมอง ตอนลากของ ทุกโหมด</summary>
     // วางบน RectTransform เต็มจอที่ไม่มี Graphic เอง อยู่ใต้เงาของที่ลากเสมอ
     public class PlacementMarkerLayer : MonoBehaviour
     {
         [SerializeField] private ItemDragController dragController;
 
+        [Tooltip("ระยะมือของผู้เล่น ตัดสินว่าจุดไหนเอื้อมถึง")]
+        [SerializeField] private PlayerReach playerReach;
+
+        [Tooltip("พื้นที่ข้างในของหน้าต่างมุมมอง ปิดอยู่ (ไม่มีจุดใกล้ หรือย่อ panel) = ไม่แสดงเครื่องหมาย จุดนอกหน้าต่างไม่แสดง กันเครื่องหมายบน panel อื่นแย่งการปล่อยของจากตาราง")]
+        [FormerlySerializedAs("stationArea")]
+        [SerializeField] private RectTransform viewArea;
+
         [Tooltip("เครื่องหมายต้นแบบ (ปิดไว้) เป็นลูกของ layer นี้")]
         [SerializeField] private PlacementMarkerView markerTemplate;
-
-        [Tooltip("จุดที่ห่างจากกล้องเกินนี้ไม่แสดง (เมตร) กันจุดของสถานีข้างๆ โผล่มา")]
-        [SerializeField] private float maxDistance = 3f;
 
         private readonly List<PlacementMarkerView> markers = new List<PlacementMarkerView>();
 
@@ -25,11 +30,11 @@ namespace ProjectCook.UI
             Camera view = Camera.main;
             int shown = 0;
 
-            if (drag != null && view != null && GameModeManager.Instance != null && GameModeManager.Instance.Contains(GameMode.Station))
+            if (drag != null && playerReach != null && viewArea != null && viewArea.gameObject.activeInHierarchy)
             {
                 foreach (PlacementPoint point in PlacementPoint.Active)
                 {
-                    if (!TryGetScreenPoint(view, point.transform.position, out Vector2 screen)) continue;
+                    if (!playerReach.CanReach(point, view, out Vector2 screen) || !RectTransformUtility.RectangleContainsScreenPoint(viewArea, screen, null)) continue;
 
                     GetMarker(shown).Show(point, screen, null, drag);
                     shown++;
@@ -40,15 +45,6 @@ namespace ProjectCook.UI
             {
                 markers[i].gameObject.SetActive(false);
             }
-        }
-
-        private bool TryGetScreenPoint(Camera view, Vector3 world, out Vector2 screen)
-        {
-            Vector3 projected = view.WorldToScreenPoint(world);
-            screen = projected;
-            return projected.z > 0f && projected.z <= maxDistance
-                && projected.x >= 0f && projected.x <= Screen.width
-                && projected.y >= 0f && projected.y <= Screen.height;
         }
 
         private PlacementMarkerView GetMarker(int index)

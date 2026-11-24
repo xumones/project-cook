@@ -48,6 +48,9 @@ namespace ProjectCook.Items
 
         public PlacementKind Kind => kind;
 
+        /// <summary>จุดใช้งานได้ตอนนี้ไหม จุดบนของ (ในกระทะ บนจาน) ใช้ได้เฉพาะตอนของวางอยู่ในโลก ไม่ใช่ถืออยู่</summary>
+        public bool IsInWorld => owner == null || owner.Location == ItemLocation.World;
+
         private void Awake()
         {
             owner = GetComponentInParent<Item>();
@@ -68,9 +71,9 @@ namespace ProjectCook.Items
             return false;
         }
 
-        /// <summary>วางของชนิดนี้ลงตอนนี้ได้ไหม โซนหลวมว่างเสมอ จุดตายตัวต้องไม่มีของที่จุดรับวางอยู่</summary>
+        /// <summary>วางของชนิดนี้ลงตอนนี้ได้ไหม จุดต้องอยู่ในโลก โซนหลวมว่างเสมอ จุดตายตัวต้องไม่มีของที่จุดรับวางอยู่</summary>
         public bool CanPlace(ItemDefinitionSO definition) =>
-            Accepts(definition) && (kind == PlacementKind.Loose || FindItem() == null);
+            IsInWorld && Accepts(definition) && (kind == PlacementKind.Loose || FindItem() == null);
 
         /// <summary>ของที่จุดรับซึ่งวางอยู่ในรัศมีตอนนี้ (เช่น กระทะบนหัวเตา) ของอื่นที่หล่นอยู่แถวนั้นไม่นับ null = ว่าง</summary>
         public Item FindItem()

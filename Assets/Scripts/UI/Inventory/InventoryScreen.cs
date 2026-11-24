@@ -1,15 +1,14 @@
 using System;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 using ProjectCook.Core;
 using ProjectCook.Inventory;
 using ProjectCook.Items;
 
 namespace ProjectCook.UI
 {
-    /// <summary>หน้าต่างกระเป๋าและที่เก็บที่เปิดคู่กัน แสดงพร้อมกันสองแผง: เปิด/ปิด เข้าโหมดกระเป๋า ปลดล็อกเมาส์ วาดใหม่เมื่อของเปลี่ยน และปุ่มยืนยันของที่เก็บที่ขอมา</summary>
+    /// <summary>หน้าจอกระเป๋า: เปิด/ปิด เข้าโหมดกระเป๋า ปลดล็อกเมาส์ วาดใหม่เมื่อของเปลี่ยน และส่งที่เก็บที่ขอเปิด (ตู้) ไปเป็น panel บนพื้นที่ panel</summary>
+    // การจัดวาง panel เป็นงานของ PanelWorkspace ตัวนี้แค่เปิดปิดและผูกข้อมูล
     public class InventoryScreen : MonoBehaviour
     {
         [Header("Input")]
@@ -20,28 +19,25 @@ namespace ProjectCook.UI
         [SerializeField] private InputActionReference closeAction;
 
         [Header("Panels")]
-        [Tooltip("แผงกระเป๋า เปิดทุกครั้งที่เปิดหน้าต่าง")]
-        [SerializeField] private GameObject playerPanel;
+        [SerializeField] private PanelWorkspace workspace;
 
-        [Tooltip("แผงที่เก็บที่เปิดคู่กัน (ตู้เย็น ร้าน กล่องให้ของ) แสดงข้างแผงกระเป๋าพร้อมกัน")]
-        [SerializeField] private GameObject containerPanel;
+        [Tooltip("panel ของที่เก็บที่ไม่ได้ส่ง prefab ของตัวเองมา (PanelView + StorageView)")]
+        [SerializeField] private GameObject defaultContainerPanel;
 
         [Header("Views")]
         [SerializeField] private HandSlotView[] hands;
         [SerializeField] private BagSlotView bagSlot;
         [SerializeField] private StorageView bodyView;
         [SerializeField] private StorageView bagView;
-        [SerializeField] private StorageView containerView;
-        [SerializeField] private TMP_Text containerTitle;
-
-        [Tooltip("ปุ่มยืนยันในแผงขวา แสดงเฉพาะที่เก็บที่ขอปุ่มนี้ (กล่องให้ของ)")]
-        [SerializeField] private Button confirmButton;
 
         [SerializeField] private ItemDragController dragController;
-        [SerializeField] private ItemContextMenu contextMenu;
+        [SerializeField] private ContextMenuView contextMenu;
 
-        /// <summary>เมนูคลิกขวาที่ช่องและตารางในหน้าต่างนี้ใช้ร่วมกัน</summary>
-        public ItemContextMenu ContextMenu => contextMenu;
+        [Tooltip("ระยะมือของผู้เล่น มีจุดวางที่เอื้อมถึงในภาพ = เปิดหน้าต่างมุมมอง")]
+        [SerializeField] private PlayerReach playerReach;
+
+        /// <summary>เมนูคลิกขวาที่ช่อง ตาราง และหัว panel ในหน้าจอนี้ใช้ร่วมกัน</summary>
+        public ContextMenuView ContextMenu => contextMenu;
 
         // แคชไว้ตอน subscribe เพราะตอนหยุดเกม Instance อาจคืน null ก่อน OnDestroy
         private PlayerInventory inventory;
@@ -49,6 +45,9 @@ namespace ProjectCook.UI
 
         // ที่เก็บที่เปิดคู่กันรอบล่าสุด null = เปิดแค่กระเป๋า
         private ItemStorage container;
+
+        // ตารางใน panel ของที่เก็บที่เปิดอยู่
+        private StorageView containerView;
 
         // คำขอที่เปิดหน้าต่างอยู่ ล้างตอนปิด
         private StorageWindow window;
@@ -70,7 +69,7 @@ namespace ProjectCook.UI
             }
 
             ItemStorage.OpenRequested += Open;
-            confirmButton.onClick.AddListener(Confirm);
+            workspace.CloseRequested += HandlePanelClose;
 
             // สร้างตารางไว้ตั้งแต่ต้น ตอนเปิดครั้งแรกเลย์เอาต์จะได้เข้าที่แล้ว
             Refresh();
@@ -81,7 +80,7 @@ namespace ProjectCook.UI
             if (inventory != null) inventory.Storage.Changed -= RefreshIfOpen;
             if (equipment != null) equipment.HandsChanged -= RefreshIfOpen;
             ItemStorage.OpenRequested -= Open;
-            confirmButton.onClick.RemoveListener(Confirm);
+            workspace.CloseRequested -= HandlePanelClose;
             SetContainer(null);
         }
 
@@ -98,14 +97,34 @@ namespace ProjectCook.UI
         {
             window = request;
             SetContainer(request.Storage);
-            containerTitle.text = request.Title;
-            confirmButton.gameObject.SetActive(request.Confirm != null);
             isOpen = true;
             GameModeManager.Instance.Enter(this, GameMode.Inventory);
             CursorManager.RequestUnlock(this);
-            playerPanel.SetActive(true);
-            containerPanel.SetActive(request.Storage != null);
+
+            workspace.gameObject.SetActive(true);
+            // เช็กตอนเปิดครั้งเดียว ระหว่างเปิดกระเป๋าผู้เล่นเดินและหันกล้องไม่ได้ ภาพจึงไม่เปลี่ยน
+            if (playerReach != null && playerReach.AnyReachable(Camera.main)) workspace.OpenView();
+            OpenContainerView(request);
             Refresh();
+        }
+
+        private void OpenContainerView(StorageWindow request)
+        {
+            containerView = null;
+            if (request.Storage == null) return;
+
+            PanelView panel = workspace.OpenContext(request.PanelPrefab != null ? request.PanelPrefab : defaultContainerPanel, request.Title);
+            containerView = panel.GetComponentInChildren<StorageView>(true);
+
+            // ปุ่มให้ของ: แสดงเฉพาะที่เก็บที่ขอปุ่มยืนยัน
+            PanelConfirmButton confirm = panel.GetComponentInChildren<PanelConfirmButton>(true);
+            if (confirm != null) confirm.Bind(request.Confirm != null ? Confirm : null);
+        }
+
+        private void HandlePanelClose(PanelView panel)
+        {
+            // panel ของที่เก็บที่เปิดอยู่คือหน้าต่างนั้น ปิด panel = ปิดหน้าต่าง
+            if (isOpen && panel == workspace.ContextPanel) Close();
         }
 
         private void Confirm()
@@ -130,8 +149,10 @@ namespace ProjectCook.UI
             dragController.Cancel();
             contextMenu.Close();
             isOpen = false;
-            playerPanel.SetActive(false);
-            containerPanel.SetActive(false);
+            workspace.CloseContext();
+            workspace.CloseView();
+            workspace.gameObject.SetActive(false);
+            containerView = null;
             CursorManager.ReleaseUnlock(this);
             GameModeManager.Instance.Exit(this);
 
@@ -151,7 +172,7 @@ namespace ProjectCook.UI
             foreach (HandSlotView hand in hands) hand.Refresh();
             bagSlot.Refresh();
 
-            if (container != null) containerView.Show(container, container.Grids);
+            if (container != null && containerView != null) containerView.Show(container, container.Grids);
 
             if (inventory == null) return;
             bodyView.Show(inventory.Storage, inventory.BodyGrids);

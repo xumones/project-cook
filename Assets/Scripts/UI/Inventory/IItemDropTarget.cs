@@ -19,7 +19,7 @@ namespace ProjectCook.UI
         public Camera EventCamera;
     }
 
-    /// <summary>ที่ที่ปล่อยของที่ลากลงได้ (ตาราง ช่องมือ ช่องกระเป๋า ช่องทิ้งของ) ตัวคุมการลากไม่ต้องรู้ว่าปลายทางคืออะไร</summary>
+    /// <summary>ที่ที่ปล่อยของที่ลากลงได้ (ตาราง ช่องมือ ช่องกระเป๋า พื้นที่ว่าง = ทิ้ง) ตัวคุมการลากไม่ต้องรู้ว่าปลายทางคืออะไร</summary>
     // ต้องอยู่บน GameObject ที่มี Graphic เปิด Raycast Target หรือเป็นลูกของมัน
     public interface IItemDropTarget
     {
@@ -29,5 +29,11 @@ namespace ProjectCook.UI
 
         /// <summary>จัดเงาให้ตรงจุดที่จะลงจริง false = ปลายทางนี้ไม่จัด ให้เงาตามเมาส์</summary>
         bool TrySnapGhost(ItemDrag drag, RectTransform ghost);
+    }
+
+    /// <summary>ปลายทางที่ไม่มีรูปร่างให้เห็น (พื้นที่ว่าง = ทิ้ง) บอกคำบนเงาให้ผู้เล่นรู้ก่อนปล่อย</summary>
+    public interface IItemDropLabel
+    {
+        string LabelFor(ItemDrag drag);
     }
 }

@@ -12,6 +12,9 @@ namespace ProjectCook.Inventory
         [Tooltip("ชื่อบนหัวหน้าต่าง")]
         [SerializeField] private string title = "GIVE";
 
+        [Tooltip("prefab ของ panel กล่องให้ของ ต้องมี PanelConfirmButton ไว้กดให้ ว่าง = panel ตั้งต้นของหน้าจอกระเป๋า")]
+        [SerializeField] private GameObject panelPrefab;
+
         [SerializeField] private CompartmentLayout[] compartments =
         {
             new CompartmentLayout { size = new Vector2Int(4, 4) }
@@ -31,7 +34,7 @@ namespace ProjectCook.Inventory
         {
             confirmed = onConfirmed;
             closed = onClosed;
-            storage.RequestOpen(title, Confirm, Close);
+            storage.RequestOpen(title, Confirm, Close, panelPrefab);
         }
 
         private void Confirm() => confirmed?.Invoke(TakeAll());

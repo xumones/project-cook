@@ -11,6 +11,9 @@ namespace ProjectCook.Inventory
         [Tooltip("ชื่อบนหัวหน้าต่าง")]
         [SerializeField] private string title = "STORAGE";
 
+        [Tooltip("prefab ของ panel ที่ใช้แสดงที่เก็บนี้ (PanelView + StorageView) ตู้แต่ละแบบใช้ขนาดและพื้นหลังของตัวเองได้")]
+        [SerializeField] private GameObject panelPrefab;
+
         [Tooltip("ช่องย่อยของที่เก็บนี้ ของที่ใส่แบบหาที่ว่างเองจะไหลลงตามลำดับในรายการ")]
         [SerializeField] private CompartmentLayout[] compartments =
         {
@@ -28,7 +31,7 @@ namespace ProjectCook.Inventory
 
         private void OnDestroy() => SaveService.Instance?.Unregister(this);
 
-        public void Interact() => storage.RequestOpen(title);
+        public void Interact() => storage.RequestOpen(title, panelPrefab: panelPrefab);
 
         public AimHint GetAimHint() => AimHint.Use;
 

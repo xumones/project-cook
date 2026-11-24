@@ -16,12 +16,16 @@ namespace ProjectCook.Inventory
         /// <summary>หลังหน้าต่างปิดแล้ว ไม่ว่าจะยืนยันหรือไม่</summary>
         public readonly Action Closed;
 
-        public StorageWindow(ItemStorage storage, string title, Action confirm, Action closed)
+        /// <summary>prefab ของ panel ที่ใช้แสดงที่เก็บนี้ (ของในโลกบอกเองว่าเปิด panel แบบไหน) null = panel ตั้งต้นของหน้าจอกระเป๋า</summary>
+        public readonly GameObject PanelPrefab;
+
+        public StorageWindow(ItemStorage storage, string title, Action confirm, Action closed, GameObject panelPrefab)
         {
             Storage = storage;
             Title = title;
             Confirm = confirm;
             Closed = closed;
+            PanelPrefab = panelPrefab;
         }
     }
 
@@ -48,8 +52,8 @@ namespace ProjectCook.Inventory
             this.rules = rules;
         }
 
-        public void RequestOpen(string title, Action confirm = null, Action closed = null) =>
-            OpenRequested?.Invoke(new StorageWindow(this, title, confirm, closed));
+        public void RequestOpen(string title, Action confirm = null, Action closed = null, GameObject panelPrefab = null) =>
+            OpenRequested?.Invoke(new StorageWindow(this, title, confirm, closed, panelPrefab));
 
         public bool Owns(ItemGrid grid) => grids.Contains(grid);
 

@@ -8,7 +8,7 @@ using ProjectCook.Inventory;
 namespace ProjectCook.UI
 {
     /// <summary>คุมการย้ายของด้วยเมาส์ในหน้าต่างกระเป๋า: เงาตามเมาส์ หมุน ถามปลายทางว่ารับได้ไหม แล้วให้ปลายทางวาง และกดค้างคลิกเพื่อย้ายด่วน</summary>
-    // ปล่อยตรงที่ไม่มีปลายทาง = ไม่เกิดอะไร การทิ้งของต้องลากไปช่องทิ้งของ
+    // ปล่อยตรงที่ไม่มีปลายทาง (ส่วนของ panel ที่ไม่รับของ ช่องสถานีนอกจุดวาง) = ไม่เกิดอะไร
     public class ItemDragController : MonoBehaviour
     {
         [Header("Input")]
@@ -41,6 +41,9 @@ namespace ProjectCook.UI
         private Vector2 freeSize;
 
         private IItemDropTarget target;
+
+        // ชื่อของที่ลาก ปลายทางที่มีคำของตัวเอง (ทิ้ง) ต่อคำนั้นไว้ข้างหน้า
+        private string itemLabel;
 
         /// <summary>ของที่กำลังลากอยู่ null = ไม่ได้ลาก</summary>
         public ItemDrag Current => drag;
@@ -77,7 +80,7 @@ namespace ProjectCook.UI
             };
             freeSize = size;
             ghost.rectTransform.sizeDelta = size;
-            ghostLabel.text = label;
+            itemLabel = label;
             ghost.gameObject.SetActive(true);
             Drag(eventData);
         }
@@ -134,7 +137,9 @@ namespace ProjectCook.UI
                 ghostRect.localPosition = local + new Vector2(-grab.x, grab.y);
             }
 
-            ghost.color = target == null ? idleColor : target.CanAccept(drag) ? placeableColor : blockedColor;
+            bool accepts = target != null && target.CanAccept(drag);
+            ghost.color = target == null ? idleColor : accepts ? placeableColor : blockedColor;
+            ghostLabel.text = accepts && target is IItemDropLabel labelled ? $"{labelled.LabelFor(drag)}\n{itemLabel}" : itemLabel;
         }
     }
 }

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0d4b0179d4a1b04b846b5c629e4955e, type: 3}
+  m_Name: dont go aris
+  m_EditorClassIdentifier: ProjectCook.Stations::ProjectCook.Stations.DiscSO
+  itemId: disc_aris
+  displayName:
+    m_TableReference:
+      m_TableCollectionName: GUID:67d75f3915da58d41a1d291f85b93990
+    m_TableEntryReference:
+      m_KeyId: 22897602291900416
+      m_Key: 
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  prefab: {fileID: 1986057088016015835, guid: 76ca6548ecea0b940b80486a2e5eba95, type: 3}
+  gridSize: {x: 1, y: 1}
+  tags: []
+  price: 0
+  title: aris
+  clip: {fileID: 8300000, guid: 448d5ce272fbff84097829be59d50fd6, type: 3}
+  cover: {fileID: 21300000, guid: 95aa1695db2282b40b067fd7f237f126, type: 3}
+  references:
+    version: 2
+    RefIds: []

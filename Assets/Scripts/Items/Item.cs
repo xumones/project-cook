@@ -19,7 +19,7 @@ namespace ProjectCook.Items
     [DisallowMultipleComponent]
     public class Item : MonoBehaviour
     {
-        [Tooltip("ข้อมูลประจำชนิดของไอเทมนี้")]
+        [Tooltip("ข้อมูลประจำชนิดของไอเทมนี้ ชิ้นที่สร้างจากตัวตนใช้ชนิดของตัวตนแทน หลายชนิดจึงใช้ prefab เดียวกันได้ (แผ่นเพลง)")]
         [SerializeField] private ItemDefinitionSO definition;
 
         private ItemInstance instance;
@@ -28,7 +28,7 @@ namespace ProjectCook.Items
         // จดแค่ฉากตอนเกิด แล้วค่อยถามตอนสร้างตัวตน เพราะตอนกด Play ทุกฉากเริ่มพร้อมกัน LocationLoader อาจยังไม่พร้อม
         private string bornSceneName;
 
-        public ItemDefinitionSO Definition => definition;
+        public ItemDefinitionSO Definition => instance != null ? instance.Definition : definition;
 
         /// <summary>ตัวตนของไอเทม ของที่ไม่ได้สร้างจากที่เก็บได้ตัวตนใหม่ตอนถูกถามครั้งแรก</summary>
         public ItemInstance Instance => instance ??= CreateInstance();

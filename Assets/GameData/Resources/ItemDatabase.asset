@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: ItemDatabase
   m_EditorClassIdentifier: ProjectCook.Items::ProjectCook.Items.ItemDatabaseSO
   items:
+  - {fileID: 11400000, guid: 4e8b085b01821e347a9d20551905309f, type: 2}
+  - {fileID: 11400000, guid: bcbab28245f90a3408517a96925e42b1, type: 2}
   - {fileID: 11400000, guid: 9dcae45691e50dd4492dff867af17c81, type: 2}
   - {fileID: 11400000, guid: cc20a0ee83a66794da76db7f13fcb379, type: 2}
   - {fileID: 11400000, guid: a1dc6ce8b74a89c4592b83ec3a0b319c, type: 2}
@@ -20,5 +22,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 82b4cbefb7f47f8449792f2ca1ca8cad, type: 2}
   - {fileID: 11400000, guid: ae66f3b25474c50489ab773005d8fb20, type: 2}
   - {fileID: 11400000, guid: 8660f88e451ba1841aeba28b3e0cf8ea, type: 2}
+  - {fileID: 11400000, guid: d6ff05c5e224a8146abaaa9eb00fe368, type: 2}
   - {fileID: 11400000, guid: c2d48dcc645abe940b63e0ede4d1316e, type: 2}
   - {fileID: 11400000, guid: 8c2c6b79657493545bdf8a9fa2af02db, type: 2}

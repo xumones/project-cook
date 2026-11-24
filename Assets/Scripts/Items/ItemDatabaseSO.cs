@@ -18,6 +18,8 @@ namespace ProjectCook.Items
 
         public static ItemDatabaseSO Instance => loaded != null ? loaded : loaded = Resources.Load<ItemDatabaseSO>(ResourcePath);
 
+        public IReadOnlyList<ItemDefinitionSO> Items => items;
+
         public ItemDefinitionSO Find(string itemId)
         {
             if (byId == null)

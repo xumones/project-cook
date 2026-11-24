@@ -9,9 +9,22 @@ using ProjectCook.Inventory;
 
 namespace ProjectCook.UI
 {
-    /// <summary>เมนูคลิกขวาของไอเทม: แสดงตัวเลือกที่ ItemActions บอกว่าทำได้ตอนนี้ เลือกแล้วทำและปิด คลิกที่อื่นก็ปิด</summary>
+    /// <summary>ตัวเลือกหนึ่งข้อในเมนูคลิกขวา: ข้อความกับสิ่งที่ทำเมื่อเลือก</summary>
+    public readonly struct MenuOption
+    {
+        public readonly string Label;
+        public readonly Action Run;
+
+        public MenuOption(string label, Action run)
+        {
+            Label = label;
+            Run = run;
+        }
+    }
+
+    /// <summary>เมนูคลิกขวาตัวเดียวของหน้าจอกระเป๋า ใช้ทั้งกับไอเทม (ตัวเลือกจาก ItemActions) และหัว panel เลือกแล้วทำและปิด คลิกที่อื่นก็ปิด</summary>
     // วางบน GameObject เต็มจอที่มี Graphic โปร่งใสเปิด Raycast Target ไว้รับคลิกนอกเมนู
-    public class ItemContextMenu : MonoBehaviour, IPointerDownHandler
+    public class ContextMenuView : MonoBehaviour, IPointerDownHandler
     {
         [Serializable]
         private class VerbLabel
@@ -40,15 +53,25 @@ namespace ProjectCook.UI
             new VerbLabel { verb = ItemVerb.Drop, fallback = "Drop" },
         };
 
-        private readonly List<ItemOption> options = new List<ItemOption>();
+        private readonly List<ItemOption> itemOptions = new List<ItemOption>();
+        private readonly List<MenuOption> options = new List<MenuOption>();
         private readonly List<Button> rows = new List<Button>();
 
         public bool IsOpen => gameObject.activeSelf;
 
-        /// <summary>เปิดเมนูของของชิ้นนี้ที่ตำแหน่งเมาส์ ไม่มีตัวเลือกที่ทำได้ = ไม่เปิด</summary>
+        /// <summary>เมนูของไอเทม: เฉพาะสิ่งที่ทำได้ตอนนี้ ไม่มีเลย = ไม่เปิด</summary>
         public void Open(ItemSource source, Vector2 screenPosition, Camera eventCamera)
         {
-            PlayerItemTransfer.Instance.Actions.CollectOptions(source, options);
+            PlayerItemTransfer.Instance.Actions.CollectOptions(source, itemOptions);
+            var mapped = new List<MenuOption>(itemOptions.Count);
+            foreach (ItemOption option in itemOptions) mapped.Add(new MenuOption(LabelOf(option.Verb), option.Run));
+            Open(mapped, screenPosition, eventCamera);
+        }
+
+        public void Open(IReadOnlyList<MenuOption> choices, Vector2 screenPosition, Camera eventCamera)
+        {
+            options.Clear();
+            options.AddRange(choices);
             if (options.Count == 0)
             {
                 Close();
@@ -60,7 +83,7 @@ namespace ProjectCook.UI
             {
                 Button row = GetRow(i);
                 row.gameObject.SetActive(true);
-                row.GetComponentInChildren<TMP_Text>().text = LabelOf(options[i].Verb);
+                row.GetComponentInChildren<TMP_Text>().text = options[i].Label;
             }
             for (int i = options.Count; i < rows.Count; i++)
             {
